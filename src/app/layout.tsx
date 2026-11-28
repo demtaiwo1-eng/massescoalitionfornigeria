@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: { default: "Masses Coalition of Nigeria | Independent News", template: "%s | Masses Coalition of Nigeria" },
   description: "Independent Nigerian journalism, original reporting and public-interest stories.",
   openGraph: { type: "website", siteName: "Masses Coalition of Nigeria", title: "Masses Coalition of Nigeria", description: "Independent Nigerian journalism and public-interest reporting." },
+  icons: { icon: "/mcnlogo.jpg", shortcut: "/mcnlogo.jpg", apple: "/mcnlogo.jpg" },
   robots: { index: true, follow: true }
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
