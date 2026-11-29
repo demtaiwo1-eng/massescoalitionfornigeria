@@ -2,8 +2,9 @@ import Link from "@/components/site-link";
 import { notFound } from "next/navigation";
 import SiteSearch from "../../components/site-search";
 import PublicArticles from "../../components/public-articles";
+import SourceCategoryArticles from "../../components/source-category-articles";
 
-const categories = ["politics", "economy", "security", "education", "health", "society"];
+const categories = ["politics", "economy", "security", "education", "health", "society", "world", "culture"];
 const content: Record<string, { title: string; intro: string; body: string }> = {
   about: { title: "About Masses Coalition of Nigeria", intro: "Independent journalism, grounded in the public interest.", body: "Masses Coalition of Nigeria is an independent publication for original Nigerian reporting, public-interest journalism and thoughtful analysis. Our work is guided by accuracy, fairness, accountability and respect for the communities whose stories we tell." },
   "editorial-policy": { title: "Our editorial principles", intro: "Facts before noise. People before power.", body: "We publish original, verified reporting. We distinguish fact, analysis and opinion; identify sources where safe and appropriate; seek responses from subjects of serious allegations; correct material errors transparently; and avoid fabricated stories, misleading headlines and unattributed copying. Submitted material is reviewed before publication." },
@@ -28,6 +29,7 @@ export default async function ContentPage({ params }: { params: Promise<{ slug: 
   return <main className="subpage"><div className="subpage-top"><div className="wrap"><Link href="/" className="back-link">← Back to homepage</Link><div className="eyebrow">MASSES COALITION OF NIGERIA</div><h1>{current.title}</h1><p>{current.intro}</p></div></div><div className="wrap subpage-content">
     {key === "search" && <SiteSearch/>}
     {key === "latest" && <PublicArticles limit={12} paginate/>}
+    {category && <SourceCategoryArticles category={category[0].toUpperCase()+category.slice(1)} />}
     {category && <PublicArticles category={category[0].toUpperCase()+category.slice(1)} limit={12} paginate/>}
     {key === "categories" && <div className="category-grid">{categories.map((c,i)=><Link className="category-card" key={c} href={`/category/${c}/`}><span className="category-number">0{i+1}</span><strong>{c[0].toUpperCase()+c.slice(1)}</strong><span>→</span></Link>)}</div>}
     {key !== "categories" && key !== "latest" && !category && key !== "search" && <article className="prose"><p>{current.body}</p></article>}
