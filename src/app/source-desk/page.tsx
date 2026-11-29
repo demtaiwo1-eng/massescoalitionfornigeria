@@ -7,7 +7,7 @@ import { ArrowUpRight, ShieldAlert, Newspaper } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Explore News",
-  description: "A collection of recent news reports with images, summaries, publication dates and links to original articles."
+  description: "A collection of recent news reports with images, summaries, publication dates and MCN-hosted story pages."
 };
 
 const flagTone = (flag: string) => flag.startsWith("Allegations") ? "source-flag source-flag-alert" : flag === "Campaign material" ? "source-flag source-flag-campaign" : "source-flag";
@@ -29,7 +29,7 @@ export default function SourceDeskPage() {
         <div><strong>Editorial transparency</strong><p>These collected reports are provided for discovery and further reading. They are not automatically presented as original MCN journalism. Claims, opinion, campaign material and allegations require independent verification, balance and editorial approval before publication by MCN.</p></div>
       </div>
       <AdvertisementStrip placement="explore-news-top" />
-      <div className="source-desk-meta"><span><strong>{newsStories.length}</strong> available stories</span><span>17–27 November 2026</span><span>Original article links included</span></div>
+      <div className="source-desk-meta"><span><strong>{newsStories.length}</strong> available stories</span><span>17–27 November 2026</span><span>MCN story pages</span></div>
     </section>
     <section className="wrap source-desk-list">
       <div className="source-desk-section-heading"><div><div className="eyebrow">LATEST FIRST</div><h2>Stories to <em>explore</em></h2></div><Link href="/#explore-news">Back to homepage <ArrowUpRight size={15}/></Link></div>
@@ -40,7 +40,7 @@ export default function SourceDeskPage() {
           <div className="source-brief-tags"><span className="source-category">{story.category}</span><span className={flagTone(story.flag)}>{story.flag}</span></div>
           <h3><Link href={`/news/${newsSlug(story.title)}/`}>{story.title}</Link></h3>
           <p>{story.summary}</p>
-          <a className="source-brief-link" href={`/news/${newsSlug(story.title)}/`}>Read full story <ArrowUpRight size={15}/></a>
+          <a className="source-brief-link" href={`/news/${newsSlug(story.title)}/`}>Read story on MCN <ArrowUpRight size={15}/></a>
         </article>)}
       </div>
     </section>
