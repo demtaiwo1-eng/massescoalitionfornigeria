@@ -8,7 +8,7 @@ import AdvertisementStrip from "@/components/advertisement-strip";
 import NewsStoryLink from "@/components/news-story-link";
 import NewsScrollRestoration from "@/components/news-scroll-restoration";
 
-const sections = ["Politics", "Economy", "Security", "Education", "Health", "Society"];
+const sections = ["Politics", "Economy", "Security", "World", "Culture", "Society", "Education", "Health"];
 const flagTone = (flag: string) => flag.startsWith("Allegations")
   ? "source-flag source-flag-alert"
   : flag === "Campaign material" ? "source-flag source-flag-campaign" : "source-flag";
