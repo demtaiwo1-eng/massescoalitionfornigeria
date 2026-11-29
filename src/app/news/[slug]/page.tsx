@@ -26,9 +26,9 @@ export default async function NewsStoryPage({ params }: { params: Promise<{ slug
     <div className="topline"><div className="wrap topline-inner"><span>Independent journalism. Public interest first.</span><span>Masses Coalition of Nigeria</span></div></div>
     <header className="header wrap mcn-article-header">
       <Link href="/" className="brand" aria-label="MCN home"><img className="mcn-logo" src="/mcnlogo.jpg" alt="Masses Coalition of Nigeria logo"/><span className="brand-copy"><strong>MASSES COALITION</strong><small>OF NIGERIA</small><em>United Voices, Stronger Nigeria.</em></span></Link>
-      <nav className="source-desk-nav"><Link href="/source-desk/">Explore News</Link><Link href="/contact/">Send a tip</Link></nav>
+      <nav className="source-desk-nav"><Link href="/">Home</Link><Link href="/contact/">Send a tip</Link></nav>
     </header>
-    <div className="wrap mcn-article-back"><Link href="/source-desk/"><ArrowLeft size={16}/> Back to all news</Link><span>MCN · {story.category}</span></div>
+    <div className="wrap mcn-article-back"><Link href="/"><ArrowLeft size={16}/> Back to homepage</Link><span>MCN · {story.category}</span></div>
     <article className="wrap mcn-article-layout">
       <div className="mcn-article-main">
         <div className="eyebrow">EXPLORE NEWS · {story.category.toUpperCase()}</div>
@@ -45,7 +45,7 @@ export default async function NewsStoryPage({ params }: { params: Promise<{ slug
       <aside className="mcn-article-aside"><div className="mcn-article-aside-title">MORE NEWS</div>{more.map((item) => <article key={item.url}><span>{item.category}</span><h3><Link href={`/news/${newsSlug(item.title)}/`}>{item.title}</Link></h3><Link className="mcn-read-link" href={`/news/${newsSlug(item.title)}/`}>Read story <ArrowUpRight size={14}/></Link></article>)}</aside>
     </article>
     <AdvertisementStrip placement="article-mid" />
-    <section className="wrap mcn-article-more"><div className="section-heading"><div><div className="eyebrow">KEEP READING</div><h2>More <em>stories.</em></h2></div><Link className="text-button" href="/source-desk/">All news <ArrowRight size={16}/></Link></div><div className="mcn-article-more-grid">{more.map((item) => <article key={item.url}>{item.imageUrl && <Link href={`/news/${newsSlug(item.title)}/`}><img src={item.imageUrl} alt={item.title} loading="lazy"/></Link>}<span>{item.category}</span><h3><Link href={`/news/${newsSlug(item.title)}/`}>{item.title}</Link></h3></article>)}</div></section>
+    <section className="wrap mcn-article-more"><div className="section-heading"><div><div className="eyebrow">KEEP READING</div><h2>More <em>stories.</em></h2></div><Link className="text-button" href="/">Back to homepage <ArrowRight size={16}/></Link></div><div className="mcn-article-more-grid">{more.map((item) => <article key={item.url}>{item.imageUrl && <Link href={`/news/${newsSlug(item.title)}/`}><img src={item.imageUrl} alt={item.title} loading="lazy"/></Link>}<span>{item.category}</span><h3><Link href={`/news/${newsSlug(item.title)}/`}>{item.title}</Link></h3></article>)}</div></section>
     <footer className="source-desk-bottom"><div className="wrap"><span>© {new Date().getFullYear()} Masses Coalition of Nigeria</span><Link href="/">MCN home</Link></div></footer>
   </main>;
 }
