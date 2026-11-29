@@ -5,7 +5,15 @@ export const metadata: Metadata = {
   title: { default: "Masses Coalition of Nigeria | Independent News", template: "%s | Masses Coalition of Nigeria" },
   description: "Independent Nigerian journalism, original reporting and public-interest stories.",
   openGraph: { type: "website", siteName: "Masses Coalition of Nigeria", title: "Masses Coalition of Nigeria", description: "Independent Nigerian journalism and public-interest reporting." },
-  icons: { icon: "/mcnlogo.png", shortcut: "/mcnlogo.png", apple: "/mcnlogo.png" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/favicon-64.png", type: "image/png", sizes: "64x64" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" }
+    ],
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }]
+  },
   robots: { index: true, follow: true }
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
