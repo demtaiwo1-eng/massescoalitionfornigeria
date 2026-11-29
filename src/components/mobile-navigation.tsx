@@ -2,12 +2,14 @@
 
 import Link from "@/components/site-link";
 import { useState } from "react";
-import { Menu, X, Search, ArrowRight, Newspaper, Landmark, Wallet, ShieldCheck, GraduationCap, HeartPulse, Users, Info, Mail, KeyRound } from "lucide-react";
+import { Menu, X, Search, ArrowRight, Newspaper, Landmark, Wallet, ShieldCheck, GraduationCap, HeartPulse, Users, Globe, Palette, Info, Mail, KeyRound } from "lucide-react";
 
 const links = [
   { label: "Politics", href: "/category/politics/", icon: Landmark },
   { label: "Economy", href: "/category/economy/", icon: Wallet },
   { label: "Security", href: "/category/security/", icon: ShieldCheck },
+  { label: "World", href: "/category/world/", icon: Globe },
+  { label: "Culture", href: "/category/culture/", icon: Palette },
   { label: "Education", href: "/category/education/", icon: GraduationCap },
   { label: "Health", href: "/category/health/", icon: HeartPulse },
   { label: "Society", href: "/category/society/", icon: Users },
