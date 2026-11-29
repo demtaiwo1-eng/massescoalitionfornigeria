@@ -37,31 +37,31 @@ export default function HomePage() {
         <div className="mcn-frontpage-bar"><span className="mcn-frontpage-live"><i/> NEWSROOM LIVE</span><span>Independent coverage from across Nigeria</span><span className="mcn-frontpage-date">{new Date().toLocaleDateString("en-NG", {weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Lagos"})}</span></div>
         {newsStories[0] && <div className="mcn-frontpage-lead-grid">
           <article className="mcn-frontpage-lead">
-            <NewsStoryLink className="mcn-frontpage-lead-image" href={`/news/${newsSlug(newsStories[0].title)}/`}>><img src={newsStories[0].imageUrl} alt={newsStories[0].title}/><span>TOP STORY</span></NewsStoryLink>
+            <NewsStoryLink className="mcn-frontpage-lead-image" href={`/news/${newsSlug(newsStories[0].title)}/`}><img src={newsStories[0].imageUrl} alt={newsStories[0].title}/><span>TOP STORY</span></NewsStoryLink>
             <div className="mcn-story-meta"><span>{newsStories[0].category}</span><time>{new Date(newsStories[0].publishedAt).toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Lagos"})}</time></div>
-            <h2><NewsStoryLink href={`/news/${newsSlug(newsStories[0].title)}/`}>>{newsStories[0].title}</NewsStoryLink></h2>
+            <h2><NewsStoryLink href={`/news/${newsSlug(newsStories[0].title)}/`}>{newsStories[0].title}</NewsStoryLink></h2>
             <p>{newsStories[0].summary}</p>
-            <NewsStoryLink className="mcn-read-link" href={`/news/${newsSlug(newsStories[0].title)}/`}>>Read story on MCN <ArrowUpRight size={15}/></NewsStoryLink>
+            <NewsStoryLink className="mcn-read-link" href={`/news/${newsSlug(newsStories[0].title)}/`}>Read story on MCN <ArrowUpRight size={15}/></NewsStoryLink>
           </article>
           <aside className="mcn-frontpage-briefing">
             <div className="mcn-frontpage-briefing-head"><strong>MORE HEADLINES</strong><Link href="/latest/">MCN newsroom <ArrowRight size={14}/></Link></div>
             {newsStories.slice(1,6).map((story,index)=><article className="mcn-frontpage-brief-item" key={story.url}>
               <span className="mcn-frontpage-brief-number">{String(index+1).padStart(2,"0")}</span>
-              <div><div className="mcn-story-meta"><span>{story.category}</span><time>{new Date(story.publishedAt).toLocaleDateString("en-NG",{day:"numeric",month:"short",timeZone:"Africa/Lagos"})}</time></div><h3><NewsStoryLink href={`/news/${newsSlug(story.title)}/`}>>{story.title}</NewsStoryLink></h3></div>
+              <div><div className="mcn-story-meta"><span>{story.category}</span><time>{new Date(story.publishedAt).toLocaleDateString("en-NG",{day:"numeric",month:"short",timeZone:"Africa/Lagos"})}</time></div><h3><NewsStoryLink href={`/news/${newsSlug(story.title)}/`}>{story.title}</NewsStoryLink></h3></div>
             </article>)}
           </aside>
         </div>}
         <AdvertisementStrip placement="homepage-top" />
-        <div className="mcn-frontpage-ticker"><strong><i/> DEVELOPING</strong><div>{newsStories.slice(0,8).map((story)=><NewsStoryLink key={story.url} href={`/news/${newsSlug(story.title)}/`}>>{story.title}</NewsStoryLink>)}</div><Link href="/#explore-news">All updates <ArrowRight size={14}/></Link></div>
+        <div className="mcn-frontpage-ticker"><strong><i/> DEVELOPING</strong><div>{newsStories.slice(0,8).map((story)=><NewsStoryLink key={story.url} href={`/news/${newsSlug(story.title)}/`}>{story.title}</NewsStoryLink>)}</div><Link href="/#explore-news">All updates <ArrowRight size={14}/></Link></div>
         <nav className="mcn-frontpage-topics" aria-label="Browse news categories"><strong>IN THIS EDITION</strong>{sections.map((section)=><Link key={section} href={`/category/${section.toLowerCase()}/`}>{section} <ArrowUpRight size={12}/></Link>)}<Link href="/search/">Search all <Search size={12}/></Link></nav>
         <div className="mcn-frontpage-grid-heading"><div><span className="eyebrow">THE NEWS AGENDA</span><h2>All the latest <em>headlines.</em></h2></div><span>{newsStories.length} REPORTS · UPDATED DAILY</span></div>
         <div className="explore-news-grid">
           {newsStories.map((story, index) => <article className="explore-news-card" key={story.url}>
-            {story.imageUrl && <NewsStoryLink className="explore-news-image" href={`/news/${newsSlug(story.title)}/`} aria-label={`Open original report: ${story.title}`}>><img src={story.imageUrl} alt={story.title} loading={index < 6 ? "eager" : "lazy"} decoding="async"/></NewsStoryLink>}
+            {story.imageUrl && <NewsStoryLink className="explore-news-image" href={`/news/${newsSlug(story.title)}/`} aria-label={`Open original report: ${story.title}`}><img src={story.imageUrl} alt={story.title} loading={index < 6 ? "eager" : "lazy"} decoding="async"/></NewsStoryLink>}
             <div className="mcn-story-meta"><span>{story.category}</span><time dateTime={story.publishedAt}>{new Date(story.publishedAt).toLocaleDateString("en-NG", {day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Lagos"})}</time></div>
-            <h2><NewsStoryLink href={`/news/${newsSlug(story.title)}/`}>>{story.title}</NewsStoryLink></h2>
+            <h2><NewsStoryLink href={`/news/${newsSlug(story.title)}/`}>{story.title}</NewsStoryLink></h2>
             <p>{story.summary}</p>
-            <div className="explore-news-card-bottom"><span className={flagTone(story.flag)}>{story.flag}</span><NewsStoryLink className="mcn-read-link" href={`/news/${newsSlug(story.title)}/`}>>Read story on MCN <ArrowUpRight size={15}/></NewsStoryLink></div>
+            <div className="explore-news-card-bottom"><span className={flagTone(story.flag)}>{story.flag}</span><NewsStoryLink className="mcn-read-link" href={`/news/${newsSlug(story.title)}/`}>Read story on MCN <ArrowUpRight size={15}/></NewsStoryLink></div>
           </article>)}
         </div>
       </section>
