@@ -34,7 +34,7 @@ export default async function NewsStoryPage({ params }: { params: Promise<{ slug
       <div className="mcn-article-main">
         <div className="eyebrow">EXPLORE NEWS · {story.category.toUpperCase()}</div>
         <h1>{story.title}</h1>
-        <div className="mcn-article-meta"><time dateTime={story.publishedAt}>{new Date(story.publishedAt).toLocaleDateString("en-NG",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Lagos"})}</time><span className="source-flag">{story.flag}</span></div>
+        <div className="mcn-article-meta"><time dateTime={story.publishedAt}>{new Date(story.publishedAt).toLocaleDateString("en-NG",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Lagos"})}</time></div>
         {story.imageUrl && <img className="mcn-article-image" src={story.imageUrl} alt={story.title}/>}
         <div className="mcn-article-body"><p className="mcn-article-summary">{story.summary}</p><p className="mcn-original-source"><a href={story.url} target="_blank" rel="noopener noreferrer">Read the full original report</a></p></div>
         <div className="mcn-article-pagination">
