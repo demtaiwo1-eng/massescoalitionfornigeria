@@ -24,7 +24,7 @@ export default function HomePage() {
           <Link href="/latest/">Latest</Link>
           {sections.map((section) => <Link key={section} href={`/category/${section.toLowerCase()}/`}>{section}</Link>)}
         </nav>
-        <div className="header-actions"><Link className="icon-link" href="/search/" aria-label="Search"><Search size={19}/></Link><Link className="text-button source-desk-header-link" href="/source-desk/">Explore News</Link><Link className="staff-link" href="/newsroom/sign-in/">Newsroom <ArrowRight size={15}/></Link><MobileNavigation/></div>
+        <div className="header-actions"><Link className="icon-link" href="/search/" aria-label="Search"><Search size={19}/></Link><Link className="text-button source-desk-header-link" href="/#explore-news">Explore News</Link><Link className="staff-link" href="/newsroom/sign-in/">Newsroom <ArrowRight size={15}/></Link><MobileNavigation/></div>
       </header>
 
       <section className="wrap section-block explore-news-section" id="explore-news">
@@ -49,7 +49,7 @@ export default function HomePage() {
           </aside>
         </div>}
         <AdvertisementStrip placement="homepage-top" />
-        <div className="mcn-frontpage-ticker"><strong><i/> DEVELOPING</strong><div>{newsStories.slice(0,8).map((story)=><a key={story.url} href={`/news/${newsSlug(story.title)}/`}>{story.title}</a>)}</div><Link href="/source-desk/">All updates <ArrowRight size={14}/></Link></div>
+        <div className="mcn-frontpage-ticker"><strong><i/> DEVELOPING</strong><div>{newsStories.slice(0,8).map((story)=><a key={story.url} href={`/news/${newsSlug(story.title)}/`}>{story.title}</a>)}</div><Link href="/#explore-news">All updates <ArrowRight size={14}/></Link></div>
         <nav className="mcn-frontpage-topics" aria-label="Browse news categories"><strong>IN THIS EDITION</strong>{sections.map((section)=><Link key={section} href={`/category/${section.toLowerCase()}/`}>{section} <ArrowUpRight size={12}/></Link>)}<Link href="/search/">Search all <Search size={12}/></Link></nav>
         <div className="mcn-frontpage-grid-heading"><div><span className="eyebrow">THE NEWS AGENDA</span><h2>All the latest <em>headlines.</em></h2></div><span>{newsStories.length} REPORTS · UPDATED DAILY</span></div>
         <div className="explore-news-grid">
@@ -70,7 +70,7 @@ export default function HomePage() {
         <div className="category-grid">{sections.map((s, i) => <Link className="category-card" key={s} href={`/category/${s.toLowerCase()}/`}><span className="category-number">0{i+1}</span><strong>{s}</strong><ArrowRight size={17}/></Link>)}</div>
       </section>
       <section className="editorial-band"><div className="wrap editorial-inner"><div className="editorial-icon"><Newspaper size={25}/></div><div><div className="eyebrow">OUR EDITORIAL STANDARD</div><h2>Facts before noise. <em>People before power.</em></h2><p>We are committed to original reporting, transparent sourcing, corrections when needed and a clear separation between fact and opinion.</p></div><Link className="light-button" href="/editorial-policy/">Read our principles <ArrowRight size={16}/></Link></div></section>
-      <footer><div className="wrap footer-main"><div className="brand footer-brand"><img className="mcn-logo" src="/mcnlogo.jpg" alt="Masses Coalition of Nigeria logo"/><span className="brand-copy"><em>United Voices, Stronger Nigeria.</em></span></div><div className="footer-about">An independent Nigerian publication committed to public-interest journalism and accountable storytelling.</div><div className="footer-links"><Link href="/about/">About</Link><Link href="/editorial-policy/">Editorial policy</Link><Link href="/corrections/">Corrections</Link><Link href="/privacy/">Privacy</Link><Link href="/terms/">Terms</Link><Link href="/contact/">Contact</Link><Link href="/access/activate/">Activate access</Link><Link href="/source-desk/">Explore News</Link><Link href="/newsroom/sign-in/">Newsroom sign in</Link></div></div><div className="wrap footer-bottom"><span>© {new Date().getFullYear()} Masses Coalition of Nigeria</span><span>Independent. Responsible. For the people.</span></div></footer>
+      <footer><div className="wrap footer-main"><div className="brand footer-brand"><img className="mcn-logo" src="/mcnlogo.jpg" alt="Masses Coalition of Nigeria logo"/><span className="brand-copy"><em>United Voices, Stronger Nigeria.</em></span></div><div className="footer-about">An independent Nigerian publication committed to public-interest journalism and accountable storytelling.</div><div className="footer-links"><Link href="/about/">About</Link><Link href="/editorial-policy/">Editorial policy</Link><Link href="/corrections/">Corrections</Link><Link href="/privacy/">Privacy</Link><Link href="/terms/">Terms</Link><Link href="/contact/">Contact</Link><Link href="/access/activate/">Activate access</Link><Link href="/#explore-news">Explore News</Link><Link href="/newsroom/sign-in/">Newsroom sign in</Link></div></div><div className="wrap footer-bottom"><span>© {new Date().getFullYear()} Masses Coalition of Nigeria</span><span>Independent. Responsible. For the people.</span></div></footer>
     </main>
   );
 }
