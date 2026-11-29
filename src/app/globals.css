@@ -549,3 +549,18 @@ body { color-scheme:inherit; }
 @media(max-width:1100px){.header{gap:14px}.desktop-nav{gap:12px}.desktop-nav a{font-size:11px}.header-actions{gap:8px}.header-actions .staff-link{padding:11px 12px}}
 @media(max-width:900px){.header{height:100px}.desktop-nav{display:none}.header-actions{margin-left:auto}.mobile-navigation .menu-button{display:grid}}
 @media(max-width:680px){.header{height:86px}.header .mcn-logo{width:68px;height:68px}.header .brand{gap:9px}.header .brand-copy strong{font-size:10px}.header .brand-copy small{font-size:8px}.header .brand-copy em{font-size:8px}.header-actions .source-desk-header-link{display:none}.header-actions .staff-link{padding:10px 11px;font-size:10px}.mobile-navigation .menu-button{width:39px;height:39px}.footer-brand .mcn-logo{width:66px;height:66px}}
+
+
+/* Full-length syndicated story reading styles */
+.mcn-article-body p{margin:0 0 1.2em}
+.mcn-article-body h2,.mcn-article-body h3,.mcn-article-body h4{font-family:'Playfair Display',serif;color:#173b2b;line-height:1.3;margin:1.5em 0 .65em}
+.mcn-article-body h2{font-size:27px}
+.mcn-article-body h3{font-size:22px}
+.mcn-article-body h4{font-size:19px}
+.mcn-article-body ul,.mcn-article-body ol{padding-left:1.5em;margin:0 0 1.25em}
+.mcn-article-body li{padding-left:.25em;margin:.35em 0}
+.mcn-article-body blockquote{margin:1.4em 0;padding:12px 18px;border-left:3px solid var(--green);background:#f2f6f2;color:#33473c}
+.mcn-article-body a{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.mcn-article-body strong,.mcn-article-body b{color:#1c3028}
+.mcn-original-source{font-size:12px;color:#68766e;margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
+.mcn-original-source a{color:var(--green);font-weight:700;text-decoration:underline}
