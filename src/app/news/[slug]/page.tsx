@@ -36,7 +36,7 @@ export default async function NewsStoryPage({ params }: { params: Promise<{ slug
         <h1>{story.title}</h1>
         <div className="mcn-article-meta"><time dateTime={story.publishedAt}>{new Date(story.publishedAt).toLocaleDateString("en-NG",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Lagos"})}</time></div>
         {story.imageUrl && <img className="mcn-article-image" src={story.imageUrl} alt={story.title}/>}
-        <div className="mcn-article-body"><p className="mcn-article-summary">{story.summary}</p><p className="mcn-original-source"><a href={story.url} target="_blank" rel="noopener noreferrer">Read the full original report</a></p></div>
+        <div className="mcn-article-body" dangerouslySetInnerHTML={{ __html: story.contentHtml }} /><p className="mcn-original-source">Originally published by <a href={story.url} target="_blank" rel="noopener noreferrer">IB Connect</a> · Republished with permission.</p>
         <div className="mcn-article-pagination">
           {index < newsStories.length - 1 ? <Link href={`/news/${newsSlug(newsStories[index + 1].title)}/`}><ArrowLeft size={16}/> Previous story</Link> : <span/>}
           {index > 0 ? <Link href={`/news/${newsSlug(newsStories[index - 1].title)}/`}>Next story <ArrowRight size={16}/></Link> : <span/>}
