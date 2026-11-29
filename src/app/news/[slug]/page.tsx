@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/site-link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { newsStories } from "@/data/news-stories";
 import { newsSlug } from "@/lib/news-slug";
 import AdvertisementStrip from "@/components/advertisement-strip";
