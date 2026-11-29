@@ -514,3 +514,38 @@ body { color-scheme:inherit; }
 .mcn-advert-placeholder{display:flex;align-items:center;gap:16px;min-height:88px;padding:12px 16px;background:linear-gradient(110deg,#102c25,#1b5943);color:#fff;border:1px solid #2e7459}
 .mcn-advert-placeholder-mark{width:62px;height:62px;flex:none;display:grid;place-items:center;background:#c6df78;color:#102c25;font-weight:900;letter-spacing:.04em}
 .mcn-advert-placeholder>span:last-child{display:grid;gap:5px}.mcn-advert-placeholder small{font-size:9px;letter-spacing:.13em;color:#c6df78;font-weight:800}.mcn-advert-placeholder strong{font-size:14px;color:#fff}.mcn-advert-placeholder em{font-style:normal;font-size:10px;color:#e0efdf;font-weight:700}
+
+
+/* MCN masthead and navigation refresh */
+.header{height:112px;position:relative;z-index:30;gap:22px}
+.header .brand{gap:15px}
+.header .mcn-logo{width:88px;height:88px;padding:3px;filter:drop-shadow(0 5px 8px rgb(16 44 37 / 14%))}
+.header .brand-copy strong{font-size:14px;letter-spacing:.13em;color:#102c25}
+.header .brand-copy small{font-size:10px;letter-spacing:.2em}
+.header .brand-copy em{font-size:10px;margin-top:7px}
+.desktop-nav{align-self:stretch;align-items:center;gap:clamp(12px,1.7vw,24px);font-size:12px}
+.desktop-nav a{position:relative;padding:12px 0;color:#263a32;transition:color .18s ease}
+.desktop-nav a:after{content:"";position:absolute;left:0;right:100%;bottom:4px;height:3px;border-radius:3px;background:linear-gradient(90deg,#146b50,#c6df78);transition:right .2s ease}
+.desktop-nav a:hover{color:#146b50}
+.desktop-nav a:hover:after,.desktop-nav a:focus-visible:after{right:0}
+.header-actions{gap:12px}
+.header-actions .icon-link{width:38px;height:38px;border:1px solid #dbe5dc;border-radius:50%;background:#fff;color:#146b50;transition:all .18s ease}
+.header-actions .icon-link:hover{background:#146b50;color:#fff;transform:translateY(-2px)}
+.source-desk-header-link{padding:11px 13px;border:1px solid #d6e5d9;border-radius:3px;background:#eff5ef}
+.header-actions .staff-link{border-radius:3px;padding:13px 16px;box-shadow:0 5px 14px rgb(20 107 80 / 18%)}
+.header-actions .staff-link:hover{background:#0d513c;transform:translateY(-1px)}
+.mobile-navigation{position:relative}
+.mobile-navigation .menu-button{width:42px;height:42px;display:grid;place-items:center;border:1px solid #dbe5dc;border-radius:50%;background:#fff;color:#146b50;cursor:pointer}
+.mobile-menu-backdrop{position:fixed;inset:0;background:rgb(8 24 18 / 48%);backdrop-filter:blur(3px);z-index:80}
+.mobile-menu{position:fixed;z-index:81;top:12px;right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px;background:#fff;border:1px solid #dce7dc;border-radius:12px;box-shadow:0 22px 70px rgb(0 0 0 / 24%);display:flex;flex-direction:column;gap:4px;opacity:0;visibility:hidden;transform:translateY(-8px) scale(.985);transition:opacity .18s ease,transform .18s ease,visibility .18s}
+.mobile-menu.is-open{opacity:1;visibility:visible;transform:translateY(0) scale(1)}
+.mobile-menu-heading{display:flex;align-items:center;justify-content:space-between;padding:6px 4px 15px;margin-bottom:6px;border-bottom:1px solid #e6eee7;color:#102c25;font-family:Georgia,serif;font-size:21px}
+.mobile-menu-heading button{width:34px;height:34px;border:0;border-radius:50%;background:#edf4ee;color:#146b50;display:grid;place-items:center}
+.mobile-menu>a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 11px;border-radius:6px;color:#21382d;font-size:13px;font-weight:700;transition:background .15s ease,color .15s ease}
+.mobile-menu>a:hover,.mobile-menu>a:focus-visible{background:#edf5ee;color:#146b50}
+.mobile-menu>a:nth-of-type(1),.mobile-menu>a:nth-of-type(2){background:#f2f7f1;color:#146b50}
+.mobile-menu>a:last-child{margin-top:8px;background:#146b50;color:#fff;justify-content:center}
+.footer-brand .mcn-logo{width:76px;height:76px}
+@media(max-width:1100px){.header{gap:14px}.desktop-nav{gap:12px}.desktop-nav a{font-size:11px}.header-actions{gap:8px}.header-actions .staff-link{padding:11px 12px}}
+@media(max-width:900px){.header{height:100px}.desktop-nav{display:none}.header-actions{margin-left:auto}.mobile-navigation .menu-button{display:grid}}
+@media(max-width:680px){.header{height:86px}.header .mcn-logo{width:68px;height:68px}.header .brand{gap:9px}.header .brand-copy strong{font-size:10px}.header .brand-copy small{font-size:8px}.header .brand-copy em{font-size:8px}.header-actions .source-desk-header-link{display:none}.header-actions .staff-link{padding:10px 11px;font-size:10px}.mobile-navigation .menu-button{width:39px;height:39px}.footer-brand .mcn-logo{width:66px;height:66px}}
