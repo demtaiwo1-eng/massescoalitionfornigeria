@@ -1,4 +1,5 @@
 services:
+  # Existing API service: keep its database and secrets unchanged.
   - type: web
     name: mcn-newsroom-api
     runtime: node
@@ -17,3 +18,16 @@ services:
         value: https://demtaiwo1-eng.github.io,https://www.massescoalitionfornigeria.com,https://massescoalitionfornigeria.com,https://mcn-website-preview.onrender.com,https://mcn-website-dev-preview.onrender.com
       - key: MCN_SETUP_TOKEN
         sync: false
+
+  # Public Next.js static export containing the 70 source-desk article entries.
+  - type: web
+    name: mcn-website
+    runtime: static
+    plan: free
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./out
+    envVars:
+      - key: NODE_VERSION
+        value: 22.23.5
+      - key: SITE_URL
+        value: https://www.massescoalitionfornigeria.com
