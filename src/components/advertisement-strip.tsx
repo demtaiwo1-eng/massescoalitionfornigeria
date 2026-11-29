@@ -28,12 +28,14 @@ function getAds(): Ad[] {
 
 export default function AdvertisementStrip({ placement }: { placement: string }) {
   const ads = getAds();
-  if (!ads.length) return null;
   return <section className="mcn-advert-strip wrap" aria-label="Sponsored advertisements" data-placement={placement}>
     <div className="mcn-advert-heading"><span>ADVERTISEMENT</span><span>Promote your product or service with MCN</span></div>
-    <div className="mcn-advert-grid">{ads.map((ad) => <Link className="mcn-advert-card" href={ad.href || "/contact/?subject=advertising"} key={ad.file}>
+    <div className="mcn-advert-grid">{ads.length ? ads.map((ad) => <Link className="mcn-advert-card" href={ad.href || "/contact/?subject=advertising"} key={ad.file}>
       <img src={`/advertisements/${encodeURIComponent(ad.file)}`} alt={ad.alt || ad.title || "Sponsored advert"} loading="lazy"/>
       <span><small>{ad.advertiser}</small><strong>{ad.title}</strong></span>
-    </Link>)}</div>
+    </Link>) : <Link className="mcn-advert-placeholder" href="/contact/?subject=advertising">
+      <span className="mcn-advert-placeholder-mark">MCN</span>
+      <span><small>ADVERTISE WITH MCN</small><strong>Put your product or service in front of our readers.</strong><em>Enquire about advertising <span aria-hidden="true">→</span></em></span>
+    </Link>}</div>
   </section>;
 }
