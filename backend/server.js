@@ -265,7 +265,7 @@ app.get("/api/newsroom/source-briefs", requireAuth, allowRoles(...researchEditor
   const count=await pool.query("SELECT COUNT(*)::int AS total FROM source_briefs"+clause,values);
   const offset=(page-1)*limit;
   const rows=await pool.query(
-    "SELECT id,title,source_url,source_published_at,image_url,category,editorial_flag,summary,source_name,review_status,review_notes,reviewed_at,created_at FROM source_briefs"+clause+
+    "SELECT id,title,source_url,source_published_at,image_url,category,editorial_flag,summary,content_html,source_name,review_status,review_notes,reviewed_at,created_at FROM source_briefs"+clause+
     " ORDER BY source_published_at DESC NULLS LAST,created_at DESC LIMIT $"+(values.length+1)+" OFFSET $"+(values.length+2),
     [...values,limit,offset]
   );
