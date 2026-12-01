@@ -220,12 +220,20 @@ app.get("/api/articles", asyncRoute(async (req, res) => {
   const offset = (page - 1) * limit;
   const values = [];
   let where = "status='published' AND access_level='public' AND published_at<=now()";
-  if (category) { values.push(category); where += ` AND category=$${values.length}`; }
-  if (q) { values.push(`%${q}%`); where += ` AND (title ILIKE $${values.length} OR dek ILIKE $${values.length} OR body_text ILIKE $${values.length})`; }
+  if (category) {
+    values.push(category);
+    where += ` AND category=${values.length}::text`;
+  }
+  if (q) {
+    values.push(`%${q}%`);
+    where += ` AND (title ILIKE ${values.length}::text OR dek ILIKE ${values.length}::text OR body_text ILIKE ${values.length}::text)`;
+  }
   const count = await pool.query(`SELECT COUNT(*)::int AS total FROM articles WHERE ${where}`, values);
   const total = count.rows[0]?.total || 0;
+  const limitParam = values.length + 1;
+  const offsetParam = values.length + 2;
   const rows = await pool.query(
-    `SELECT id,slug,title,dek,category,featured_image_url,featured_image_alt,published_at,seo_description FROM articles WHERE ${where} ORDER BY published_at DESC,id DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+    `SELECT id,slug,title,dek,category,featured_image_url,featured_image_alt,published_at,seo_description FROM articles WHERE ${where} ORDER BY published_at DESC,id DESC LIMIT ${limitParam}::integer OFFSET ${offsetParam}::integer`,
     [...values, limit, offset]
   );
   res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
@@ -470,9 +478,9 @@ app.get("/api/media/:id", asyncRoute(async (req,res) => {
   if(!r.rowCount) return res.status(404).end();
   res.set("Content-Type",r.rows[0].mime_type).set("Cache-Control","public, max-age=31536000, immutable").set("X-Content-Type-Options","nosniff").send(r.rows[0].data);
 }));
-app.use((err, _req, res, _next) => {
+app.use((err, req, res, _next) => {
   if(err instanceof multer.MulterError) return res.status(400).json({error:err.code==="LIMIT_FILE_SIZE"?"Image must be 3 MB or smaller.":err.message});
-  console.error("MCN API error:", err.message);
+  console.error("MCN API error:", JSON.stringify({ method: req.method, path: req.originalUrl, code: err.code || null, message: err.message, position: err.position || null }));
   if (err.code === "23505") return res.status(409).json({error:"That record already exists."});
   res.status(500).json({error:"An unexpected server error occurred."});
 });
