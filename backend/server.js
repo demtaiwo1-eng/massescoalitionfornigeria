@@ -220,8 +220,8 @@ app.get("/api/articles", asyncRoute(async (req, res) => {
   const offset = (page - 1) * limit;
   const values = [];
   let where = "status='published' AND access_level='public' AND published_at<=now()";
-  if (category) { values.push(category); where += ` AND category=${values.length}`; }
-  if (q) { values.push(`%${q}%`); where += ` AND (title ILIKE ${values.length} OR dek ILIKE ${values.length} OR body_text ILIKE ${values.length})`; }
+  if (category) { values.push(category); where += ` AND category=$${values.length}`; }
+  if (q) { values.push(`%${q}%`); where += ` AND (title ILIKE $${values.length} OR dek ILIKE $${values.length} OR body_text ILIKE $${values.length})`; }
   const count = await pool.query(`SELECT COUNT(*)::int AS total FROM articles WHERE ${where}`, values);
   const total = count.rows[0]?.total || 0;
   const rows = await pool.query(
