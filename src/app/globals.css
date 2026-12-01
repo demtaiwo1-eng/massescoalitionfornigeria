@@ -564,3 +564,40 @@ body { color-scheme:inherit; }
 .mcn-article-body strong,.mcn-article-body b{color:#1c3028}
 .mcn-original-source{font-size:12px;color:#68766e;margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
 .mcn-original-source a{color:var(--green);font-weight:700;text-decoration:underline}
+
+
+/* Internal Research Desk — separate from publishable MCN articles */
+.research-desk{margin:24px 0 42px}
+.research-desk-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:22px 0}
+.research-desk-heading h2{font:600 clamp(26px,3vw,36px) 'Playfair Display',serif;margin:8px 0}
+.research-desk-heading p{max-width:760px;color:#637067;font-size:13px;line-height:1.75}
+.research-total{flex:none;padding:9px 13px;border:1px solid #d8e3d8;background:#fff;color:#205b3a;font-size:12px;font-weight:800}
+.research-tab-count{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:5px;padding:0 5px;border-radius:20px;background:#eaf2e9;color:#245b39;font-size:10px}
+.research-filters{display:grid;grid-template-columns:minmax(220px,1.5fr) minmax(130px,.8fr) minmax(140px,.9fr) auto;align-items:end;gap:12px;margin:20px 0 24px;padding:18px;background:#fff;border:1px solid #e0e7df}
+.research-filters label,.research-note-field{display:grid;gap:7px;color:#263a2e;font-size:11px;font-weight:800}
+.research-filters input,.research-filters select,.research-note-field textarea,.research-brief-actions select{width:100%;min-width:0;padding:11px 12px;border:1px solid #d7e1d6;background:#fff;color:#172321;font:inherit;font-size:13px;border-radius:2px}
+.research-filters .primary-button{min-height:40px;border:0;cursor:pointer}
+.research-brief-list{display:grid;gap:14px}
+.research-brief-card{padding:20px 22px;background:#fff;border:1px solid #dfe7de;box-shadow:0 5px 18px #142d1d08}
+.research-brief-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.research-brief-top>div{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.research-category,.research-status,.research-flag{display:inline-flex;align-items:center;padding:5px 8px;background:#f0f4ef;color:#365344;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.research-status-verified{background:#e8f4e9;color:#21643b}
+.research-status-in_review{background:#fff4dc;color:#805515}
+.research-status-rejected{background:#fcecea;color:#963b30}
+.research-flag{background:#f4f0e8;color:#72562a}
+.research-brief-top time{color:#758078;font-size:10px;white-space:nowrap}
+.research-brief-card h3{margin:13px 0 8px;color:#172a20;font:600 21px/1.3 'Playfair Display',serif}
+.research-summary{margin:0;color:#4f5f54;font-size:13px;line-height:1.8;white-space:pre-wrap}
+.research-source-meta{margin:12px 0;color:#6b776e;font-size:11px}
+.research-source-meta a{color:#17623b;font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.research-existing-note{padding:10px 12px;background:#f7f8f4;border-left:3px solid #9bad91;color:#4f5f54;font-size:11px;line-height:1.65}
+.research-note-field{margin:14px 0}
+.research-note-field textarea{resize:vertical;line-height:1.6;font-weight:400}
+.research-brief-actions{display:flex;align-items:end;justify-content:space-between;gap:12px}
+.research-brief-actions label{display:grid;gap:6px;max-width:210px;color:#263a2e;font-size:10px;font-weight:800}
+.research-brief-actions button{min-height:40px;padding:10px 14px;border:1px solid #17623b;background:#17623b;color:#fff;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
+.research-brief-actions button:disabled{opacity:.55;cursor:wait}
+.research-empty{padding:26px;background:#fff;border:1px solid #dfe7de;color:#637067;font-size:13px}
+.research-disclaimer{margin:18px 0;padding:12px 15px;background:#f4f2ea;border-left:3px solid #aa8950;color:#65583e;font-size:11px;line-height:1.7}
+@media(max-width:760px){.research-filters{grid-template-columns:1fr 1fr}.research-filters label:first-child{grid-column:1/-1}.research-filters button{min-height:42px}.research-brief-card{padding:17px}.research-brief-top{align-items:flex-start;flex-direction:column}.research-brief-actions{align-items:stretch;flex-direction:column}.research-brief-actions label{max-width:none}.research-brief-actions button{width:100%}.research-desk-heading{align-items:flex-start;flex-direction:column}}
