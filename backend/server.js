@@ -376,9 +376,15 @@ app.patch("/api/newsroom/articles/:id", requireAuth, asyncRoute(async (req, res)
   } catch(e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
 }));
 app.post("/api/newsroom/articles/:id/submit", requireAuth, asyncRoute(async (req,res) => {
-  const draft = await pool.query("SELECT body_json FROM articles WHERE id=$1 AND author_id=$2 AND status IN ('draft','changes_requested')",[req.params.id,req.user.id]);
+  const draft = await pool.query("SELECT title,body_text,body_json,category FROM articles WHERE id=$1 AND author_id=$2 AND status IN ('draft','changes_requested')",[req.params.id,req.user.id]);
   if (!draft.rowCount) return res.status(409).json({error:"Article cannot be submitted in its current state."});
-  const sources = String(draft.rows[0].body_json?.reporting?.sources || "").trim();
+  const article = draft.rows[0];
+  const title = String(article.title || "").trim();
+  const bodyText = String(article.body_text || "").trim();
+  const sources = String(article.body_json?.reporting?.sources || "").trim();
+  if (title.length < 12) return res.status(400).json({error:"Use a clear, descriptive headline of at least 12 characters before submitting."});
+  if (bodyText.length < 120) return res.status(400).json({error:"Add the complete original report (at least 120 characters) before submitting for review."});
+  if (!validCategories.includes(article.category)) return res.status(400).json({error:"Choose a valid article category before submitting."});
   if (sources.length < 20) return res.status(400).json({error:"Add source names, working links or clear verification notes (at least 20 characters) before submitting this report."});
   const r = await pool.query("UPDATE articles SET status='submitted',updated_at=now() WHERE id=$1 AND author_id=$2 AND status IN ('draft','changes_requested') RETURNING id",[req.params.id,req.user.id]);
   if (!r.rowCount) return res.status(409).json({error:"This report changed while you were submitting it. Refresh the newsroom and try again."});
@@ -389,10 +395,13 @@ app.post("/api/newsroom/articles/:id/submit", requireAuth, asyncRoute(async (req
 app.post("/api/newsroom/articles/:id/review", requireAuth, allowRoles("publisher","managing_editor","news_editor"), asyncRoute(async (req,res) => {
   const { decision, notes } = req.body || {};
   const transitions = { changes_requested:"changes_requested", approved:"approved", rejected:"archived" };
+  const reviewNotes = String(notes || "").trim().slice(0,5000);
   if (!transitions[decision]) return res.status(400).json({error:"Decision must be approved, changes_requested or rejected."});
+  if (decision === "changes_requested" && reviewNotes.length < 10) return res.status(400).json({error:"Add at least 10 characters explaining the changes required."});
   const r = await pool.query("UPDATE articles SET status=$2,editor_id=$3,updated_at=now() WHERE id=$1 AND status IN ('submitted','in_review','changes_requested') RETURNING id",[req.params.id,transitions[decision],req.user.id]);
   if (!r.rowCount) return res.status(409).json({error:"Article is not awaiting editorial review."});
-  await pool.query("INSERT INTO editorial_reviews(article_id,reviewer_id,decision,notes) VALUES($1,$2,$3,$4)",[req.params.id,req.user.id,decision,notes||null]);
+  await pool.query("INSERT INTO editorial_reviews(article_id,reviewer_id,decision,notes) VALUES($1,$2,$3,$4)",[req.params.id,req.user.id,decision,reviewNotes||null]);
+  await pool.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'article_reviewed','article',$2,$3)",[req.user.id,req.params.id,JSON.stringify({decision,notesLength:reviewNotes.length})]);
   res.json({ok:true,status:transitions[decision]});
 }));
 app.post("/api/newsroom/articles/:id/schedule", requireAuth, allowRoles("publisher","managing_editor"), asyncRoute(async (req,res) => {
@@ -404,8 +413,8 @@ app.post("/api/newsroom/articles/:id/schedule", requireAuth, allowRoles("publish
   res.json({ok:true,scheduledAt:r.rows[0].scheduled_at});
 }));
 app.post("/api/newsroom/articles/:id/publish", requireAuth, allowRoles("publisher","managing_editor"), asyncRoute(async (req,res) => {
-  const r = await pool.query("UPDATE articles SET status='published',published_at=now(),updated_at=now() WHERE id=$1 AND status='approved' RETURNING slug",[req.params.id]);
-  if (!r.rowCount) return res.status(409).json({error:"Only approved articles can be published."});
+  const r = await pool.query("UPDATE articles SET status='published',published_at=now(),updated_at=now() WHERE id=$1 AND status='approved' AND length(trim(title))>=12 AND length(trim(body_text))>=120 AND length(trim(COALESCE(body_json->'reporting'->>'sources','')))>=20 RETURNING slug",[req.params.id]);
+  if (!r.rowCount) return res.status(409).json({error:"Only approved articles with a complete original report and source notes can be published."});
   await pool.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id) VALUES($1,'article_published','article',$2)",[req.user.id,req.params.id]);
   res.json({ok:true,slug:r.rows[0].slug});
 }));
