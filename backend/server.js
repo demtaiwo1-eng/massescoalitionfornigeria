@@ -27,7 +27,7 @@ app.disable("x-powered-by");
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors({
   origin(origin, callback) {
-    const allowed = [...FRONTEND_ORIGINS, "http://localhost:3000", "http://127.0.0.1:3000"];
+    const allowed = [...FRONTEND_ORIGINS, "https://mcn-website.onrender.com", "https://mcn-website-preview.onrender.com", "http://localhost:3000", "http://127.0.0.1:3000"];
     if (!origin || allowed.includes(origin)) return callback(null, true);
     return callback(new Error("Origin not allowed"));
   },
