@@ -249,6 +249,68 @@ app.get("/api/articles/:slug", asyncRoute(async (req, res) => {
   res.json({ article: result.rows[0] });
 }));
 
+
+const researchEditors = ["publisher","managing_editor","news_editor"];
+app.get("/api/newsroom/source-briefs", requireAuth, allowRoles(...researchEditors), asyncRoute(async (req,res) => {
+  const q=String(req.query.q||"").trim().slice(0,120);
+  const category=String(req.query.category||"").trim();
+  const status=String(req.query.status||"").trim();
+  const limit=Math.min(Math.max(Number(req.query.limit)||30,1),50);
+  const page=Math.min(Math.max(Number.parseInt(String(req.query.page||"1"),10)||1,1),10000);
+  const values=[]; const where=[];
+  if(q){values.push("%"+q+"%");where.push("(title ILIKE $"+values.length+" OR summary ILIKE $"+values.length+" OR source_name ILIKE $"+values.length+")");}
+  if(category && category!=="all"){values.push(category);where.push("category=$"+values.length);}
+  if(status && status!=="all"){values.push(status);where.push("review_status=$"+values.length);}
+  const clause=where.length?" WHERE "+where.join(" AND "):"";
+  const count=await pool.query("SELECT COUNT(*)::int AS total FROM source_briefs"+clause,values);
+  const offset=(page-1)*limit;
+  const rows=await pool.query(
+    "SELECT id,title,source_url,source_published_at,image_url,category,editorial_flag,summary,source_name,review_status,review_notes,reviewed_at,created_at FROM source_briefs"+clause+
+    " ORDER BY source_published_at DESC NULLS LAST,created_at DESC LIMIT $"+(values.length+1)+" OFFSET $"+(values.length+2),
+    [...values,limit,offset]
+  );
+  res.json({briefs:rows.rows,pagination:{page,limit,total:count.rows[0].total,totalPages:Math.ceil(count.rows[0].total/limit)}});
+}));
+app.patch("/api/newsroom/source-briefs/:id/review", requireAuth, allowRoles(...researchEditors), asyncRoute(async (req,res) => {
+  const status=String(req.body?.status||"");
+  const notes=String(req.body?.notes||"").trim().slice(0,5000);
+  if(!["unreviewed","in_review","verified","rejected"].includes(status)) return res.status(400).json({error:"Choose a valid research review status."});
+  if(status==="rejected" && notes.length<10) return res.status(400).json({error:"Add at least 10 characters explaining why this brief was rejected."});
+  const reviewedAt=status==="unreviewed"?null:new Date();
+  const reviewedBy=status==="unreviewed"?null:req.user.id;
+  const r=await pool.query(
+    "UPDATE source_briefs SET review_status=$2,review_notes=$3,reviewed_by=$4,reviewed_at=$5,updated_at=now() WHERE id=$1 RETURNING id,review_status,review_notes,reviewed_at",
+    [req.params.id,status,notes||null,reviewedBy,reviewedAt]
+  );
+  if(!r.rowCount) return res.status(404).json({error:"Research brief not found."});
+  await pool.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'source_brief_reviewed','source_brief',$2,$3)",[req.user.id,req.params.id,JSON.stringify({status,notesLength:notes.length})]);
+  res.json({brief:r.rows[0]});
+}));
+app.post("/api/newsroom/source-briefs/:id/create-draft", requireAuth, allowRoles(...researchEditors), asyncRoute(async (req,res) => {
+  const found=await pool.query("SELECT id,title,source_url,category,editorial_flag,summary,source_name,review_status FROM source_briefs WHERE id=$1",[req.params.id]);
+  if(!found.rowCount) return res.status(404).json({error:"Research brief not found."});
+  const brief=found.rows[0];
+  const category=["Politics","Economy","Security","Society"].includes(brief.category)?brief.category:"Society";
+  const title=("Follow-up: "+brief.title).slice(0,220);
+  const slugBase=title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,170);
+  const slug=slugBase+"-"+randomBytes(3).toString("hex");
+  const reporting={
+    sources:"Research reference (not independently verified): "+brief.source_name+" — "+brief.source_url,
+    notes:"This draft was started from an external research brief. Do not republish the source text. Independently verify every claim, obtain original reporting and responses, and write MCN's own account. Editorial flag: "+brief.editorial_flag+". Current brief review status: "+brief.review_status+"."
+  };
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const created=await client.query(
+      "INSERT INTO articles(slug,title,dek,body_json,body_text,category,author_id,access_level) VALUES($1,$2,$3,$4,'',$5,$6,'public') RETURNING *",
+      [slug,title,brief.summary||null,JSON.stringify({text:"",reporting,researchReference:{sourceBriefId:brief.id,sourceUrl:brief.source_url,sourceName:brief.source_name}}),category,req.user.id]
+    );
+    await client.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'research_brief_draft_created','article',$2,$3)",[req.user.id,created.rows[0].id,JSON.stringify({sourceBriefId:brief.id,sourceUrl:brief.source_url})]);
+    await client.query("COMMIT");
+    res.status(201).json({article:created.rows[0],message:"An unpublished draft was created. Independently report and verify before submission."});
+  }catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}
+}));
+
 app.get("/api/newsroom/articles/:id", requireAuth, asyncRoute(async (req,res) => {
   const r=await pool.query("SELECT * FROM articles WHERE id=$1",[req.params.id]);
   if(!r.rowCount) return res.status(404).json({error:"Article not found."});
