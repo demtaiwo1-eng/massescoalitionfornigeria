@@ -222,11 +222,11 @@ app.get("/api/articles", asyncRoute(async (req, res) => {
   let where = "status='published' AND access_level='public' AND published_at<=now()";
   if (category) {
     values.push(category);
-    where += ` AND category=${values.length}::text`;
+    where += ` AND category=$${values.length}::text`;
   }
   if (q) {
     values.push(`%${q}%`);
-    where += ` AND (title ILIKE ${values.length}::text OR dek ILIKE ${values.length}::text OR body_text ILIKE ${values.length}::text)`;
+    where += ` AND (title ILIKE $${values.length}::text OR dek ILIKE $${values.length}::text OR body_text ILIKE $${values.length}::text)`;
   }
   const count = await pool.query(`SELECT COUNT(*)::int AS total FROM articles WHERE ${where}`, values);
   const total = count.rows[0]?.total || 0;
