@@ -233,7 +233,7 @@ app.get("/api/articles", asyncRoute(async (req, res) => {
   const limitParam = values.length + 1;
   const offsetParam = values.length + 2;
   const rows = await pool.query(
-    `SELECT id,slug,title,dek,category,featured_image_url,featured_image_alt,published_at,seo_description FROM articles WHERE ${where} ORDER BY published_at DESC,id DESC LIMIT ${limitParam}::integer OFFSET ${offsetParam}::integer`,
+    `SELECT id,slug,title,dek,category,featured_image_url,featured_image_alt,published_at,seo_description FROM articles WHERE ${where} ORDER BY published_at DESC,id DESC LIMIT $${limitParam}::integer OFFSET $${offsetParam}::integer`,
     [...values, limit, offset]
   );
   res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
