@@ -5,7 +5,7 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const bcrypt = require("bcryptjs");
 const { Pool } = require("pg");
-const { randomBytes, createHash, timingSafeEqual } = require("node:crypto");
+const { randomBytes, randomInt, createHash, timingSafeEqual } = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const cron = require("node-cron");
 const multer = require("multer");
@@ -138,6 +138,70 @@ app.post("/api/auth/login", asyncRoute(async (req, res) => {
   await pool.query("UPDATE newsroom_users SET last_login_at=now() WHERE id=$1", [user.id]);
   await pool.query("INSERT INTO audit_log(actor_id,action,entity_type) VALUES($1,'login','session')", [user.id]);
   res.cookie("mcn_session", rawToken, cookieOptions).json({ ok: true, user: publicUser(user), token: rawToken });
+}));
+
+
+const publisherOtpRequestLimiter = rateLimit({windowMs:60*60*1000,limit:3,standardHeaders:"draft-7",legacyHeaders:false});
+const publisherOtpVerifyLimiter = rateLimit({windowMs:15*60*1000,limit:10,standardHeaders:"draft-7",legacyHeaders:false});
+app.post("/api/auth/publisher-otp/request",publisherOtpRequestLimiter,asyncRoute(async(req,res)=>{
+ const email=String(req.body?.email||"").trim().toLowerCase();
+ const target=String(process.env.MCN_PUBLISHER_TARGET_EMAIL||"").trim().toLowerCase();
+ const deliveryEmail=String(process.env.MCN_PUBLISHER_OTP_DELIVERY_EMAIL||"demtaiwo1@gmail.com").trim().toLowerCase();
+ const senderEmail=String(process.env.BREVO_SENDER_EMAIL||"").trim();
+ const senderName=String(process.env.BREVO_SENDER_NAME||"Masses Coalition Newsroom").trim();
+ const apiKey=String(process.env.BREVO_API_KEY||"");
+ if(!target||email!==target) return res.status(400).json({error:"This email is not enabled for Head Publisher access."});
+ if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail)||!apiKey||!senderEmail) return res.status(503).json({error:"One-time-code email delivery is not configured."});
+ const c=await pool.connect();
+ try{
+  await c.query("BEGIN");
+  await c.query("SELECT pg_advisory_xact_lock(734921109)");
+  const users=await c.query("SELECT id,email FROM newsroom_users WHERE role='publisher' AND is_active=true AND registration_status='approved' ORDER BY created_at ASC LIMIT 2 FOR UPDATE");
+  if(users.rowCount!==1){await c.query("ROLLBACK");return res.status(409).json({error:"Head Publisher account is missing or ambiguous. Contact the system administrator."});}
+  const user=users.rows[0];
+  const collision=await c.query("SELECT 1 FROM newsroom_users WHERE email=$1 AND id<>$2 LIMIT 1",[target,user.id]);
+  if(collision.rowCount){await c.query("ROLLBACK");return res.status(409).json({error:"The configured Head Publisher email is already assigned to another account."});}
+  const otp=String(randomInt(0,1000000)).padStart(6,"0");
+  await c.query("UPDATE publisher_login_otps SET used_at=COALESCE(used_at,now()) WHERE user_id=$1 AND used_at IS NULL",[user.id]);
+  await c.query("INSERT INTO publisher_login_otps(user_id,email,otp_hash,expires_at) VALUES($1,$2,$3,now()+interval '10 minutes')",[user.id,target,tokenHash(otp)]);
+  const mail=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"accept":"application/json","api-key":apiKey,"content-type":"application/json"},body:JSON.stringify({sender:{name:senderName,email:senderEmail},to:[{email:deliveryEmail}],subject:"Your Masses Coalition newsroom sign-in code",textContent:"Your Masses Coalition Head Publisher one-time sign-in code is "+otp+". It expires in 10 minutes and can only be used once. If you did not request this code, ignore this email.",htmlContent:"<p>Your Masses Coalition Head Publisher one-time sign-in code is:</p><p style='font-size:28px;font-weight:bold;letter-spacing:6px'>"+otp+"</p><p>It expires in 10 minutes and can only be used once. If you did not request this code, ignore this email.</p>"})});
+  if(!mail.ok){const detail=(await mail.text()).slice(0,400);throw new Error("Brevo OTP delivery failed ("+mail.status+"): "+detail);}
+  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,details) VALUES($1,'publisher_otp_requested','user',$2)",[user.id,JSON.stringify({accountEmail:target,deliveryEmail,expiresInMinutes:10})]);
+  await c.query("COMMIT");
+  res.json({ok:true,message:"A one-time sign-in code has been sent to the configured recovery inbox.",deliveryHint:"d***@gmail.com",expiresInMinutes:10});
+ }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
+}));
+app.post("/api/auth/publisher-otp/verify",publisherOtpVerifyLimiter,asyncRoute(async(req,res)=>{
+ const email=String(req.body?.email||"").trim().toLowerCase();
+ const otp=String(req.body?.otp||"").trim();
+ const target=String(process.env.MCN_PUBLISHER_TARGET_EMAIL||"").trim().toLowerCase();
+ if(email!==target||!/^\\d{6}$/.test(otp)) return res.status(400).json({error:"Enter the six-digit code sent for the Head Publisher account."});
+ const c=await pool.connect();
+ try{
+  await c.query("BEGIN");
+  const found=await c.query("SELECT id,user_id,email,otp_hash,attempts FROM publisher_login_otps WHERE email=$1 AND used_at IS NULL AND expires_at>now() AND attempts<5 ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[email]);
+  const row=found.rows[0];
+  if(!row){await c.query("ROLLBACK");return res.status(400).json({error:"The code has expired or is no longer valid. Request a new one."});}
+  if(!safeEqual(tokenHash(otp),row.otp_hash)){
+   await c.query("UPDATE publisher_login_otps SET attempts=attempts+1,used_at=CASE WHEN attempts>=4 THEN now() ELSE used_at END WHERE id=$1",[row.id]);
+   await c.query("COMMIT");
+   return res.status(400).json({error:"That code is incorrect. Check the email and try again."});
+  }
+  const user=await c.query("SELECT id,email,full_name,role FROM newsroom_users WHERE id=$1 AND role='publisher' AND is_active=true AND registration_status='approved' FOR UPDATE",[row.user_id]);
+  if(!user.rowCount){await c.query("ROLLBACK");return res.status(403).json({error:"The Head Publisher account is not active."});}
+  const clash=await c.query("SELECT 1 FROM newsroom_users WHERE email=$1 AND id<>$2 LIMIT 1",[target,row.user_id]);
+  if(clash.rowCount){await c.query("ROLLBACK");return res.status(409).json({error:"The configured Head Publisher email is already in use."});}
+  await c.query("UPDATE newsroom_users SET email=$2,updated_at=now(),last_login_at=now() WHERE id=$1",[row.user_id,target]);
+  await c.query("UPDATE publisher_login_otps SET used_at=now() WHERE user_id=$1 AND used_at IS NULL",[row.user_id]);
+  await c.query("UPDATE publisher_setup_tokens SET used_at=COALESCE(used_at,now()) WHERE user_id=$1 AND used_at IS NULL",[row.user_id]);
+  await c.query("UPDATE newsroom_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",[row.user_id]);
+  const rawToken=randomBytes(32).toString("base64url");
+  const expires=new Date(Date.now()+SESSION_DAYS*86400000);
+  await c.query("INSERT INTO newsroom_sessions(user_id,token_hash,expires_at,ip_address,user_agent) VALUES($1,$2,$3,$4,$5)",[row.user_id,tokenHash(rawToken),expires,req.ip,req.get("user-agent")||null]);
+  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,details) VALUES($1,'publisher_otp_login','session',$2)",[row.user_id,JSON.stringify({email:target,sessionsReplaced:true})]);
+  await c.query("COMMIT");
+  res.cookie("mcn_session",rawToken,cookieOptions).json({ok:true,user:publicUser({...user.rows[0],email:target}),token:rawToken});
+ }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
 }));
 
 
@@ -565,5 +629,7 @@ app.use((err, req, res, _next) => {
 cron.schedule("* * * * *", async () => { try { await pool.query("UPDATE articles SET status='published',published_at=scheduled_at,updated_at=now() WHERE status='scheduled' AND scheduled_at<=now()"); } catch(e) { console.error("Scheduled publication failed:",e.message); } });
 pool.query("ALTER TABLE newsroom_users ADD COLUMN IF NOT EXISTS registration_status TEXT NOT NULL DEFAULT 'approved'")
   .then(() => pool.query("CREATE TABLE IF NOT EXISTS publisher_setup_tokens (id BIGSERIAL PRIMARY KEY, user_id UUID NOT NULL REFERENCES newsroom_users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, new_email TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())"))
+  .then(() => pool.query("CREATE TABLE IF NOT EXISTS publisher_login_otps (id BIGSERIAL PRIMARY KEY, user_id UUID NOT NULL REFERENCES newsroom_users(id) ON DELETE CASCADE, email TEXT NOT NULL, otp_hash TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, used_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())"))
+  .then(() => pool.query("CREATE INDEX IF NOT EXISTS publisher_login_otps_user_created_idx ON publisher_login_otps(user_id,created_at DESC)"))
   .then(() => app.listen(PORT, () => console.log("MCN newsroom API listening on " + PORT)))
   .catch(error => { console.error("MCN database migration failed:", error.message); process.exit(1); });
