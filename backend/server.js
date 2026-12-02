@@ -5,7 +5,7 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const bcrypt = require("bcryptjs");
 const { Pool } = require("pg");
-const { randomBytes, randomInt, createHash, timingSafeEqual } = require("node:crypto");
+const { randomBytes, createHash, timingSafeEqual } = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const cron = require("node-cron");
 const multer = require("multer");
@@ -531,8 +531,5 @@ app.use((err, req, res, _next) => {
 });
 cron.schedule("* * * * *", async () => { try { await pool.query("UPDATE articles SET status='published',published_at=scheduled_at,updated_at=now() WHERE status='scheduled' AND scheduled_at<=now()"); } catch(e) { console.error("Scheduled publication failed:",e.message); } });
 pool.query("ALTER TABLE newsroom_users ADD COLUMN IF NOT EXISTS registration_status TEXT NOT NULL DEFAULT 'approved'")
-  .then(() => pool.query("CREATE TABLE IF NOT EXISTS publisher_setup_tokens (id BIGSERIAL PRIMARY KEY, user_id UUID NOT NULL REFERENCES newsroom_users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, new_email TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())"))
-  .then(() => pool.query("CREATE TABLE IF NOT EXISTS publisher_login_otps (id BIGSERIAL PRIMARY KEY, user_id UUID NOT NULL REFERENCES newsroom_users(id) ON DELETE CASCADE, email TEXT NOT NULL, otp_hash TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, used_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())"))
-  .then(() => pool.query("CREATE INDEX IF NOT EXISTS publisher_login_otps_user_created_idx ON publisher_login_otps(user_id,created_at DESC)"))
   .then(() => app.listen(PORT, () => console.log("MCN newsroom API listening on " + PORT)))
   .catch(error => { console.error("MCN database migration failed:", error.message); process.exit(1); });
