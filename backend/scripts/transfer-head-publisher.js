@@ -58,9 +58,28 @@ async function transfer() {
           "SELECT count(*)::int AS count FROM public.newsroom_users WHERE role='publisher' AND is_active=true AND registration_status='approved'"
         );
         if (row.role === "publisher" && row.is_active && row.registration_status === "approved" && count.rows[0].count === 1) {
-          await client.query("COMMIT");
-          inTransaction = false;
-          console.log("MCN Head Publisher identity already transferred; no changes needed.");
+          if (process.env.MCN_RESET_HEAD_PUBLISHER_PASSWORD_ON_START === "true") {
+            const passwordHash = await bcrypt.hash(targetPassword, 12);
+            await client.query(
+              "UPDATE public.newsroom_users SET password_hash=$2::text,updated_at=now() WHERE id=$1::uuid",
+              [String(row.id), String(passwordHash)]
+            );
+            await client.query(
+              "UPDATE public.newsroom_sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE user_id=$1::uuid AND revoked_at IS NULL",
+              [String(row.id)]
+            );
+            await client.query(
+              "INSERT INTO public.audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1::uuid,$2::text,$3::text,$4::uuid,$5::jsonb)",
+              [String(row.id), "head_publisher_password_reset", "user", String(row.id), JSON.stringify({ sessionsRevoked: true })]
+            );
+            await client.query("COMMIT");
+            inTransaction = false;
+            console.log("MCN Head Publisher password reset completed.");
+          } else {
+            await client.query("COMMIT");
+            inTransaction = false;
+            console.log("MCN Head Publisher identity already transferred; no changes needed.");
+          }
           return;
         }
         throw new Error("Target email already belongs to another or inactive account.");
