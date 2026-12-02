@@ -53,6 +53,8 @@ export default function NewsroomSignIn() {
     </form>
     {message && <p role="status" className="notice">{message}</p>}
     
+    {mode==="verify" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("otp");setPassword("");setOtp("");setMessage("");}}>I need an activation code — send it to my email</button>}
+    {mode==="otp" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("verify");setMessage("");}}>I already have my six-digit activation code</button>}
     {(mode==="otp" || mode==="verify") && <><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("register");setMessage("");}}>Register for a newsroom role</button><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("staff");setMessage("");}}>Staff sign in</button></>}
     {(mode==="register" || mode==="staff") && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("verify");setEmail(PUBLISHER_EMAIL);setPassword("");setMessage("");}}>Back to Head Publisher access</button>}
     <p className="notice">The Head Publisher controls newsroom administration. Staff access remains subject to approval. Public readers do not need an account.</p>
