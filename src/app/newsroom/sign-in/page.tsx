@@ -9,7 +9,7 @@ const PUBLISHER_EMAIL = "molomokunle@gmail.com";
 
 export default function NewsroomSignIn() {
   const router = useRouter();
-  const [mode,setMode] = useState<"otp"|"verify"|"register"|"staff">("otp");
+  const [mode,setMode] = useState<"otp"|"verify"|"register"|"staff">("verify");
   const [email,setEmail] = useState(PUBLISHER_EMAIL);
   const [otp,setOtp] = useState("");
   const [fullName,setFullName] = useState("");
@@ -23,13 +23,13 @@ export default function NewsroomSignIn() {
     try {
       if (mode === "register") {
         await newsroomRequest("/api/auth/register",{method:"POST",body:JSON.stringify({email,fullName,password,role})});
-        setMode("otp"); setPassword(""); setMessage("Registration received. The Head Publisher must approve your account before access is granted.");
+        setMode("verify"); setPassword(""); setMessage("Registration received. The Head Publisher must approve your account before access is granted.");
       } else if (mode === "staff") {
         await newsroomRequest("/api/auth/login",{method:"POST",body:JSON.stringify({email,password})});
         router.push("/newsroom/");
       } else if (mode === "otp") {
         await newsroomRequest("/api/auth/publisher-otp/request",{method:"POST",body:JSON.stringify({email})});
-        setMode("verify"); setOtp(""); setMessage("A six-digit one-time code has been sent to the Head Publisher recovery inbox. It expires in 10 minutes.");
+        setMode("verify"); setOtp(""); setMessage("A six-digit one-time code has been sent. It expires in 10 minutes.");
       } else {
         await newsroomRequest("/api/auth/publisher-otp/verify",{method:"POST",body:JSON.stringify({email,otp,password})});
         router.push("/newsroom/");
@@ -41,7 +41,7 @@ export default function NewsroomSignIn() {
   return <main className="signin-page"><div className="signin-card">
     <Link href="/" className="brand"><span className="brand-mark">MCN</span><span><strong>MASSES COALITION</strong><small>OF NIGERIA</small></span></Link>
     <div className="eyebrow">PRIVATE EDITORIAL WORKSPACE</div>
-    <h1>{mode==="verify" ? "Enter your one-time code" : mode==="register" ? "Create newsroom account" : mode==="staff" ? "Staff sign in" : "Head Publisher access"}</h1>
+    <h1>{mode==="verify" ? "Head Publisher activation" : mode==="register" ? "Create newsroom account" : mode==="staff" ? "Staff sign in" : "Head Publisher access"}</h1>
     <p>{mode==="verify" ? "Enter the six-digit activation code supplied by the system administrator, then choose your permanent password. The code expires after 10 minutes and can only be used once." : mode==="register" ? "Staff registrations remain pending until approved by the Head Publisher." : mode==="staff" ? "Approved newsroom staff can continue using their existing credentials." : "Enter the Head Publisher email and request a one-time sign-in code. No permanent password is required."}</p>
     <form onSubmit={submit} className="signin-form">
       {mode==="register" && <label>Full name<input required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} /></label>}
@@ -52,9 +52,9 @@ export default function NewsroomSignIn() {
       <button className="primary-button" type="submit" disabled={busy || (mode==="verify" && (otp.length!==6 || password.length<14))}>{busy?"Please wait…":mode==="verify"?"Activate account and set password":mode==="register"?"Submit registration":mode==="staff"?"Sign in":"Send one-time code"}</button>
     </form>
     {message && <p role="status" className="notice">{message}</p>}
-    {mode==="verify" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("otp");setOtp("");setMessage("");}}>Request a new code</button>}
-    {mode==="otp" && <><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("register");setMessage("");}}>Register for a newsroom role</button><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("staff");setMessage("");}}>Staff sign in</button></>}
-    {(mode==="register" || mode==="staff") && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("otp");setEmail(PUBLISHER_EMAIL);setPassword("");setMessage("");}}>Back to Head Publisher access</button>}
+    
+    {(mode==="otp" || mode==="verify") && <><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("register");setMessage("");}}>Register for a newsroom role</button><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("staff");setMessage("");}}>Staff sign in</button></>}
+    {(mode==="register" || mode==="staff") && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("verify");setEmail(PUBLISHER_EMAIL);setPassword("");setMessage("");}}>Back to Head Publisher access</button>}
     <p className="notice">The Head Publisher controls newsroom administration. Staff access remains subject to approval. Public readers do not need an account.</p>
     <Link className="text-link" href="/">Return to public website</Link>
   </div></main>;
