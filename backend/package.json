@@ -5,10 +5,9 @@
   "description": "Secure API for the Masses Coalition of Nigeria newsroom",
   "main": "server.js",
   "scripts": {
-    "prestart": "node --check server.js && node scripts/transfer-head-publisher.js",
+    "prestart": "node --check server.js",
     "start": "node server.js",
     "check": "node --check server.js",
-    "issue:head-publisher": "node scripts/verify-supabase-and-issue-head-publisher.js",
     "revoke:head-publisher-sessions": "node scripts/revoke-head-publisher-sessions.js"
   },
   "engines": {
