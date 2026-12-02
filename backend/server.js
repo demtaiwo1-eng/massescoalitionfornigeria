@@ -14,9 +14,23 @@ const app = express();
 const PORT = Number(process.env.PORT || 10000);
 const FRONTEND_ORIGINS = (process.env.FRONTEND_ORIGINS || process.env.FRONTEND_ORIGIN || "https://demtaiwo1-eng.github.io,https://www.massescoalitionfornigeria.com,https://massescoalitionfornigeria.com").split(",").map(x => x.trim()).filter(Boolean);
 const SESSION_DAYS = 7;
+// Prefer the explicitly verified Supabase production URL when configured.
+const DATABASE_URL = process.env.SUPABASE_DATABASE_URL || process.env.DATABASE_URL;
+const EXPECTED_SUPABASE_PROJECT_REF = "wprgaglcaxwqtzqbqvwb";
+if (process.env.SUPABASE_DATABASE_URL) {
+  let supabaseUrl;
+  try { supabaseUrl = new URL(process.env.SUPABASE_DATABASE_URL); }
+  catch { throw new Error("SUPABASE_DATABASE_URL must be a valid PostgreSQL URL."); }
+  const supabaseHost = supabaseUrl.hostname.toLowerCase();
+  const supabaseUser = decodeURIComponent(supabaseUrl.username || "");
+  const correctProject =
+    supabaseHost === `db.${EXPECTED_SUPABASE_PROJECT_REF}.supabase.co` ||
+    (supabaseHost.endsWith(".pooler.supabase.com") && supabaseUser.includes(EXPECTED_SUPABASE_PROJECT_REF));
+  if (!correctProject) throw new Error("SUPABASE_DATABASE_URL does not identify the configured MCN Production Supabase project.");
+}
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : undefined,
+  connectionString: DATABASE_URL,
+  ssl: DATABASE_URL ? { rejectUnauthorized: false } : undefined,
   max: 5,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000
@@ -57,8 +71,15 @@ const cookieOptions = {
 const publicUser = u => ({ id: u.id, email: u.email, fullName: u.full_name, role: u.role });
 
 app.get("/health", asyncRoute(async (_req, res) => {
-  await pool.query("SELECT 1");
-  res.json({ ok: true, service: "mcn-newsroom-api", database: "connected", reporterMetadataPrivate: true });
+  const result = await pool.query("SELECT current_database() AS name");
+  res.json({
+    ok: true,
+    service: "mcn-newsroom-api",
+    database: "connected",
+    databaseName: result.rows[0].name,
+    databaseProvider: process.env.SUPABASE_DATABASE_URL ? "supabase" : "configured-postgresql",
+    reporterMetadataPrivate: true
+  });
 }));
 
 app.get("/api/setup/status", asyncRoute(async (_req,res) => {
