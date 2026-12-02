@@ -142,16 +142,25 @@ app.post("/api/auth/register", registrationLimiter, asyncRoute(async (req,res) =
     res.status(201).json({ok:true,status:"pending",message:"Registration received. The Administrator must approve your account before you can sign in."});
   } catch(error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
 }));
-app.post("/api/auth/first-password", asyncRoute(async (req,res) => {
+app.post("/api/auth/publisher-recovery", asyncRoute(async (req,res) => {
   const email=String(req.body?.email||"").trim().toLowerCase();
-  const code=String(req.body?.code||"").trim();
+  const recoveryKey=String(req.body?.recoveryKey||"");
   const password=req.body?.password;
-  if(email!=="molomokunle@gmail.com" || !/^[0-9]{6}$/.test(code) || typeof password!=="string" || password.length<14 || password.length>200) {
-    return res.status(400).json({error:"Enter the Head Publisher email, the six-digit activation code and a password of at least 14 characters."});
+  const configuredKey=process.env.MCN_PUBLISHER_RECOVERY_TOKEN || "";
+  if(!configuredKey || configuredKey.length<32 || email!=="molomokunle@gmail.com" || !safeEqual(recoveryKey,configuredKey) || typeof password!=="string" || password.length<14 || password.length>200) {
+    return res.status(404).json({error:"Publisher recovery is unavailable or the recovery details are invalid."});
   }
   const client=await pool.connect();
   try {
     await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(734921111)");
+    const consumed=await client.query(
+      "SELECT value FROM public.system_settings WHERE key='head_publisher_recovery_consumed' LIMIT 1 FOR UPDATE"
+    );
+    if(consumed.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({error:"This recovery key has already been used. A new authorized recovery must be issued."});
+    }
     const userResult=await client.query(
       "SELECT id,email,full_name,role,is_active,registration_status FROM public.newsroom_users WHERE lower(email)=lower($1) FOR UPDATE",
       [email]
@@ -159,32 +168,23 @@ app.post("/api/auth/first-password", asyncRoute(async (req,res) => {
     const user=userResult.rows[0];
     if(!user || user.role!=="publisher" || !user.is_active || user.registration_status!=="approved") {
       await client.query("ROLLBACK");
-      return res.status(400).json({error:"Head Publisher activation is unavailable for this account."});
-    }
-    const otpResult=await client.query(
-      "SELECT id,otp_hash,attempts FROM public.publisher_login_otps WHERE user_id=$1 AND lower(email)=lower($2) AND used_at IS NULL AND expires_at>now() ORDER BY created_at DESC LIMIT 1 FOR UPDATE",
-      [user.id,email]
-    );
-    const otp=otpResult.rows[0];
-    if(!otp || otp.attempts>=5) {
-      await client.query("ROLLBACK");
-      return res.status(400).json({error:"The activation code is invalid or expired. Request a new code."});
-    }
-    const suppliedHash=tokenHash(code);
-    if(!safeEqual(suppliedHash,otp.otp_hash)) {
-      await client.query("UPDATE public.publisher_login_otps SET attempts=attempts+1 WHERE id=$1",[otp.id]);
-      await client.query("COMMIT");
-      return res.status(400).json({error:"The activation code is invalid or expired."});
+      return res.status(404).json({error:"Head Publisher recovery is unavailable for this account."});
     }
     const passwordHash=await bcrypt.hash(password,12);
     await client.query("UPDATE public.newsroom_users SET password_hash=$2,updated_at=now() WHERE id=$1",[user.id,passwordHash]);
-    await client.query("UPDATE public.publisher_login_otps SET used_at=now() WHERE id=$1",[otp.id]);
-    await client.query("UPDATE public.publisher_login_otps SET used_at=COALESCE(used_at,now()) WHERE user_id=$1 AND used_at IS NULL",[user.id]);
-    await client.query("UPDATE public.newsroom_sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE user_id=$1 AND revoked_at IS NULL",[user.id]);
-    await client.query("INSERT INTO public.audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'head_publisher_first_password_set','user',$2,$3)",
-      [user.id,String(user.id),JSON.stringify({activationCodeUsed:true,sessionsRevoked:true})]);
+    const revoked=await client.query(
+      "UPDATE public.newsroom_sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE user_id=$1 AND revoked_at IS NULL RETURNING id",
+      [user.id]
+    );
+    await client.query(
+      "INSERT INTO public.system_settings(key,value) VALUES('head_publisher_recovery_consumed',now()::text)"
+    );
+    await client.query(
+      "INSERT INTO public.audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'head_publisher_password_recovered','user',$2,$3)",
+      [user.id,String(user.id),JSON.stringify({sessionsRevoked:revoked.rowCount,recoveryKeyConsumed:true})]
+    );
     await client.query("COMMIT");
-    res.json({ok:true,message:"Your permanent password has been set. Sign in with your email and new password."});
+    res.json({ok:true,message:"Head Publisher password updated. All previous newsroom sessions were signed out. Sign in with the new password."});
   } catch(error) {
     await client.query("ROLLBACK");
     throw error;
