@@ -11,7 +11,7 @@ const databaseUrl = process.env.DATABASE_URL;
 const targetEmail = String(process.env.MCN_PUBLISHER_TARGET_EMAIL || "").trim().toLowerCase();
 
 if (!databaseUrl) throw new Error("DATABASE_URL is required.");
-if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(targetEmail)) {
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
   throw new Error("MCN_PUBLISHER_TARGET_EMAIL must be a valid email address.");
 }
 
