@@ -152,7 +152,7 @@ app.post("/api/internal/publisher-setup/issue",issueLimiter,asyncRoute(async(req
  const replacementEmail=String(req.body?.replacementEmail||"").trim().toLowerCase();
  if(!secret||secret.length<40||!safeEqual(req.get("x-mcn-setup-issue-token"),secret)) return res.status(404).json({error:"Setup issuance unavailable."});
  if(!target||replacementEmail!==target||!current.includes("@")) return res.status(400).json({error:"Publisher transfer is not configured."});
- if(!apiKey||!senderEmail||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(senderEmail)) return res.status(503).json({error:"Email delivery is not configured. Set BREVO_API_KEY and a verified BREVO_SENDER_EMAIL in the service environment."});
+ if(!apiKey||!senderEmail||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) return res.status(503).json({error:"Email delivery is not configured. Set BREVO_API_KEY and a verified BREVO_SENDER_EMAIL in the service environment."});
  const c=await pool.connect();
  try{
   await c.query("BEGIN"); await c.query("SELECT pg_advisory_xact_lock(734921107)");
@@ -163,14 +163,13 @@ app.post("/api/internal/publisher-setup/issue",issueLimiter,asyncRoute(async(req
   const raw=randomBytes(32).toString("base64url");
   await c.query("UPDATE publisher_setup_tokens SET used_at=COALESCE(used_at,now()) WHERE user_id=$1 AND used_at IS NULL",[u.rows[0].id]);
   await c.query("INSERT INTO publisher_setup_tokens(user_id,token_hash,new_email,expires_at) VALUES($1,$2,$3,now()+interval '30 minutes')",[u.rows[0].id,tokenHash(raw),replacementEmail]);
-  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'publisher_setup_link_issued','user',$1::text,$2)",[u.rows[0].id,JSON.stringify({replacementEmail,expiresInMinutes:30,emailDelivery:"pending"})]);
-  const base=String(process.env.MCN_FRONTEND_URL||"https://www.massescoalitionfornigeria.com").replace(/\\/$/,"");
+  const base=String(process.env.MCN_FRONTEND_URL||"https://www.massescoalitionfornigeria.com").replace(/\/$/,"");
   const setupUrl=base+"/newsroom/sign-in/?setupToken="+encodeURIComponent(raw);
-  const textBody="A secure one-time link has been requested to update the Masses Coalition newsroom Publisher account to "+replacementEmail+". This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.\\n\\nComplete setup: "+setupUrl;
-  const htmlBody="<p>A secure one-time link has been requested to update the Masses Coalition newsroom Publisher account to <strong>"+replacementEmail+"</strong>.</p><p>This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p><p><a href=\\""+setupUrl+"\\">Set your Publisher password</a></p>";
+  const textBody="A secure one-time link has been requested to update the Masses Coalition newsroom Publisher account to "+replacementEmail+". This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.\n\nComplete setup: "+setupUrl;
+  const htmlBody="<p>A secure one-time link has been requested to update the Masses Coalition newsroom Publisher account to <strong>"+replacementEmail+"</strong>.</p><p>This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p><p><a href=\""+setupUrl+"\">Set your Publisher password</a></p>";
   const mail=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"accept":"application/json","api-key":apiKey,"content-type":"application/json"},body:JSON.stringify({sender:{name:senderName,email:senderEmail},to:[{email:replacementEmail}],subject:"Your Masses Coalition newsroom account setup link",textContent:textBody,htmlContent:htmlBody})});
   if(!mail.ok){const detail=(await mail.text()).slice(0,500);throw new Error("Brevo email delivery failed ("+mail.status+"): "+detail);}
-  await c.query("UPDATE audit_log SET details=$2 WHERE actor_id=$1 AND action='publisher_setup_link_issued' AND created_at=(SELECT max(created_at) FROM audit_log WHERE actor_id=$1 AND action='publisher_setup_link_issued')",[u.rows[0].id,JSON.stringify({replacementEmail,expiresInMinutes:30,emailDelivery:"sent"})]);
+  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'publisher_setup_link_issued','user',$1::text,$2)",[u.rows[0].id,JSON.stringify({replacementEmail,expiresInMinutes:30,emailDelivery:"sent"})]);
   await c.query("COMMIT");
   res.json({ok:true,delivery:"sent",recipient:replacementEmail,expiresInMinutes:30});
  }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
