@@ -151,7 +151,7 @@ app.post("/api/auth/publisher-otp/request",publisherOtpRequestLimiter,asyncRoute
  const senderName=String(process.env.BREVO_SENDER_NAME||"Masses Coalition Newsroom").trim();
  const apiKey=String(process.env.BREVO_API_KEY||"");
  if(!target||email!==target) return res.status(400).json({error:"This email is not enabled for Head Publisher access."});
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail)||!apiKey||!senderEmail) return res.status(503).json({error:"One-time-code email delivery is not configured."});
+ if(!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(deliveryEmail)||!apiKey||!senderEmail) return res.status(503).json({error:"One-time-code email delivery is not configured."});
  const c=await pool.connect();
  try{
   await c.query("BEGIN");
@@ -175,7 +175,7 @@ app.post("/api/auth/publisher-otp/verify",publisherOtpVerifyLimiter,asyncRoute(a
  const email=String(req.body?.email||"").trim().toLowerCase();
  const otp=String(req.body?.otp||"").trim();
  const target=String(process.env.MCN_PUBLISHER_TARGET_EMAIL||"").trim().toLowerCase();
- if(email!==target||!/^\\d{6}$/.test(otp)) return res.status(400).json({error:"Enter the six-digit code sent for the Head Publisher account."});
+ if(email!==target||!/^\d{6}$/.test(otp)) return res.status(400).json({error:"Enter the six-digit code sent for the Head Publisher account."});
  const c=await pool.connect();
  try{
   await c.query("BEGIN");
