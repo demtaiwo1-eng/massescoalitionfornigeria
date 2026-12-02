@@ -75,7 +75,7 @@ async function transfer() {
       const passwordHash = await bcrypt.hash(targetPassword, 12);
 
       await client.query(
-        "UPDATE public.newsroom_users SET email=$2::text,full_name=$3::text,password_hash=$4::text,role=$5::text,is_active=$6::boolean,registration_status=$7::text,updated_at=now() WHERE id=$1::uuid",
+        "UPDATE public.newsroom_users SET email=$2::text,full_name=$3::text,password_hash=$4::text,role=$5::public.newsroom_role,is_active=$6::boolean,registration_status=$7::text,updated_at=now() WHERE id=$1::uuid",
         [String(publisher.id), String(targetEmail), 'Head Publisher', String(passwordHash), 'publisher', true, 'approved']
       );
       await client.query(
