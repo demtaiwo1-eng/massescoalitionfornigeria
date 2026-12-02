@@ -12,6 +12,10 @@ export default function NewsroomSignIn() {
   const [email, setEmail] = useState(PUBLISHER_EMAIL);
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [setupMode, setSetupMode] = useState(false);
+  const [activationCode, setActivationCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -31,16 +35,46 @@ export default function NewsroomSignIn() {
     }
   }
 
+  async function setFirstPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (newPassword !== confirmPassword) { setMessage("The passwords do not match."); return; }
+    if (newPassword.length < 14) { setMessage("Choose a password of at least 14 characters."); return; }
+    setBusy(true);
+    setMessage("");
+    try {
+      await newsroomRequest("/api/auth/first-password", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim().toLowerCase(), code: activationCode.trim(), password: newPassword })
+      });
+      setSetupMode(false);
+      setPassword(newPassword);
+      setNewPassword("");
+      setConfirmPassword("");
+      setActivationCode("");
+      setMessage("Permanent password saved. Sign in below with your new password.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Password setup failed. Check your activation code.");
+    } finally { setBusy(false); }
+  }
+
   return <main className="signin-page"><div className="signin-card">
     <Link href="/" className="brand"><span className="brand-mark">MCN</span><span><strong>MASSES COALITION</strong><small>OF NIGERIA</small></span></Link>
     <div className="eyebrow">PRIVATE EDITORIAL WORKSPACE</div>
     <h1>Newsroom sign in</h1>
-    <p>Sign in with your newsroom email address and password.</p>
-    <form onSubmit={submit} className="signin-form">
+    <p>{setupMode ? "Set your permanent password using the one-time activation code." : "Sign in with your newsroom email address and password."}</p>
+    {setupMode ? <form onSubmit={setFirstPassword} className="signin-form">
+      <label>Email address<input required type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></label>
+      <label>One-time activation code<input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={activationCode} onChange={e => setActivationCode(e.target.value)} /></label>
+      <label>New password (at least 14 characters)<input required type="password" autoComplete="new-password" minLength={14} value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
+      <label>Confirm new password<input required type="password" autoComplete="new-password" minLength={14} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} /></label>
+      <button className="primary-button" type="submit" disabled={busy}>{busy ? "Saving password…" : "Set permanent password"}</button>
+      <button className="text-link" type="button" onClick={() => { setSetupMode(false); setMessage(""); }}>Back to sign in</button>
+    </form> : <form onSubmit={submit} className="signin-form">
       <label>Email address<input required type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></label>
       <label>Password<input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
       <button className="primary-button" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-    </form>
+      <button className="text-link" type="button" onClick={() => { setSetupMode(true); setMessage(""); }}>First-time password setup</button>
+    </form>}
     {message && <p role="alert" className="notice">{message}</p>}
     <p className="notice">Staff access remains subject to newsroom approval. Public readers do not need an account.</p>
     <Link className="text-link" href="/">Return to public website</Link>
