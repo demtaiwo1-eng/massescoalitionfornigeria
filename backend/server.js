@@ -146,7 +146,7 @@ app.post("/api/auth/first-password", asyncRoute(async (req,res) => {
   const email=String(req.body?.email||"").trim().toLowerCase();
   const code=String(req.body?.code||"").trim();
   const password=req.body?.password;
-  if(email!=="molomokunle@gmail.com" || !/^\\d{6}$/.test(code) || typeof password!=="string" || password.length<14 || password.length>200) {
+  if(email!=="molomokunle@gmail.com" || !/^[0-9]{6}$/.test(code) || typeof password!=="string" || password.length<14 || password.length>200) {
     return res.status(400).json({error:"Enter the Head Publisher email, the six-digit activation code and a password of at least 14 characters."});
   }
   const client=await pool.connect();
