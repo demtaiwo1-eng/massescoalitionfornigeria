@@ -33,7 +33,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ["GET", "POST", "PATCH", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "X-MCN-Setup-Token", "Authorization"]
+  allowedHeaders: ["Content-Type", "X-MCN-Setup-Token", "X-MCN-Setup-Issue-Token", "Authorization"]
 }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
@@ -141,60 +141,50 @@ app.post("/api/auth/login", asyncRoute(async (req, res) => {
 }));
 
 
-const publisherRecoveryLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false });
-app.post("/api/auth/publisher-recovery", publisherRecoveryLimiter, asyncRoute(async (req, res) => {
-  const expectedToken = process.env.MCN_PUBLISHER_RECOVERY_TOKEN;
-  const email = String(req.body?.email || "").trim().toLowerCase();
-  const newEmail = String(req.body?.newEmail || email).trim().toLowerCase();
-  const recoveryKey = String(req.body?.recoveryKey || "");
-  const newPassword = req.body?.newPassword;
-  if (!expectedToken || expectedToken.length < 40 || !safeEqual(recoveryKey, expectedToken)) {
-    return res.status(403).json({ error: "Publisher recovery could not be verified." });
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) || typeof newPassword !== "string" || newPassword.length < 14 || newPassword.length > 200) {
-    return res.status(400).json({ error: "Enter the current Publisher email, a valid replacement email and a new password of at least 14 characters." });
-  }
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(734921106)");
-    const used = await client.query("SELECT value FROM system_settings WHERE key='publisher_recovery_used' LIMIT 1");
-    if (used.rowCount) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ error: "The one-time Publisher recovery has already been used. Contact the system administrator." });
-    }
-    const account = await client.query(
-      "SELECT id,email FROM newsroom_users WHERE email=$1 AND role='publisher' AND is_active=true FOR UPDATE",
-      [email]
-    );
-    if (!account.rowCount) {
-      await client.query("ROLLBACK");
-      return res.status(404).json({ error: "Publisher recovery could not be completed for this account." });
-    }
-    if (newEmail !== email) {
-      const collision = await client.query("SELECT 1 FROM newsroom_users WHERE email=$1 AND id<>$2 LIMIT 1", [newEmail, account.rows[0].id]);
-      if (collision.rowCount) {
-        await client.query("ROLLBACK");
-        return res.status(409).json({ error: "The replacement email is already assigned to another newsroom account." });
-      }
-    }
-    const passwordHash = await bcrypt.hash(newPassword, 12);
-    await client.query("UPDATE newsroom_users SET email=$2,password_hash=$3,updated_at=now() WHERE id=$1", [account.rows[0].id, newEmail, passwordHash]);
-    await client.query("UPDATE newsroom_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL", [account.rows[0].id]);
-    await client.query("INSERT INTO system_settings(key,value) VALUES('publisher_recovery_used',now()::text) ON CONFLICT (key) DO NOTHING");
-    await client.query(
-      "INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'publisher_password_recovered','user',$1::text,$2)",
-      [account.rows[0].id, JSON.stringify({ previousEmail: email, newEmail, sessionsRevoked: true })]
-    );
-    await client.query("COMMIT");
-    res.json({ ok: true, message: "Publisher email and password updated. All existing newsroom sessions were signed out. Sign in with the replacement email and new password." });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+const issueLimiter = rateLimit({windowMs:3600000,limit:3,standardHeaders:"draft-7",legacyHeaders:false});
+app.post("/api/internal/publisher-setup/issue",issueLimiter,asyncRoute(async(req,res)=>{
+ const secret=process.env.MCN_PUBLISHER_SETUP_ISSUE_TOKEN;
+ const target=String(process.env.MCN_PUBLISHER_TARGET_EMAIL||"").trim().toLowerCase();
+ const current=String(req.body?.currentEmail||"").trim().toLowerCase();
+ const replacement=String(req.body?.replacementEmail||"").trim().toLowerCase();
+ if(!secret||secret.length<40||!safeEqual(req.get("x-mcn-setup-issue-token"),secret)) return res.status(404).json({error:"Setup issuance unavailable."});
+ if(!target||replacement!==target||!current.includes("@")) return res.status(400).json({error:"Publisher transfer is not configured."});
+ const c=await pool.connect();
+ try{
+  await c.query("BEGIN"); await c.query("SELECT pg_advisory_xact_lock(734921107)");
+  const u=await c.query("SELECT id,email FROM newsroom_users WHERE email=$1 AND role='publisher' AND is_active=true FOR UPDATE",[current]);
+  if(!u.rowCount){await c.query("ROLLBACK");return res.status(404).json({error:"Existing Publisher account not found."});}
+  const clash=await c.query("SELECT 1 FROM newsroom_users WHERE email=$1 AND id<>$2 LIMIT 1",[replacement,u.rows[0].id]);
+  if(clash.rowCount){await c.query("ROLLBACK");return res.status(409).json({error:"Replacement email is already assigned."});}
+  const raw=randomBytes(32).toString("base64url");
+  await c.query("UPDATE publisher_setup_tokens SET used_at=COALESCE(used_at,now()) WHERE user_id=$1 AND used_at IS NULL",[u.rows[0].id]);
+  await c.query("INSERT INTO publisher_setup_tokens(user_id,token_hash,new_email,expires_at) VALUES($1,$2,$3,now()+interval '30 minutes')",[u.rows[0].id,tokenHash(raw),replacement]);
+  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'publisher_setup_link_issued','user',$1::text,$2)",[u.rows[0].id,JSON.stringify({replacementEmail:replacement,expiresInMinutes:30})]);
+  await c.query("COMMIT");
+  const base=String(process.env.MCN_FRONTEND_URL||"https://www.massescoalitionfornigeria.com").replace(/\/$/,"");
+  res.json({ok:true,setupUrl:base+"/newsroom/sign-in/?setupToken="+encodeURIComponent(raw),expiresInMinutes:30});
+ }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
 }));
+app.post("/api/auth/publisher-setup/complete",asyncRoute(async(req,res)=>{
+ const raw=String(req.body?.token||""); const password=req.body?.newPassword;
+ if(!/^[A-Za-z0-9_-]{40,60}$/.test(raw)||typeof password!=="string"||password.length<14||password.length>200) return res.status(400).json({error:"Use the emailed setup link and a password of at least 14 characters."});
+ const c=await pool.connect();
+ try{
+  await c.query("BEGIN");
+  const t=await c.query("SELECT t.id,t.user_id,t.new_email FROM publisher_setup_tokens t JOIN newsroom_users u ON u.id=t.user_id WHERE t.token_hash=$1 AND t.used_at IS NULL AND t.expires_at>now() AND u.role='publisher' AND u.is_active=true FOR UPDATE OF t,u",[tokenHash(raw)]);
+  if(!t.rowCount){await c.query("ROLLBACK");return res.status(400).json({error:"This setup link is invalid, expired or already used. Request a new link."});}
+  const row=t.rows[0];
+  const clash=await c.query("SELECT 1 FROM newsroom_users WHERE email=$1 AND id<>$2 LIMIT 1",[row.new_email,row.user_id]);
+  if(clash.rowCount){await c.query("ROLLBACK");return res.status(409).json({error:"Replacement email is already assigned."});}
+  const hash=await bcrypt.hash(password,12);
+  await c.query("UPDATE newsroom_users SET email=$2,password_hash=$3,updated_at=now() WHERE id=$1",[row.user_id,row.new_email,hash]);
+  await c.query("UPDATE newsroom_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",[row.user_id]);
+  await c.query("UPDATE publisher_setup_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL",[row.user_id]);
+  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'publisher_password_setup_completed','user',$1::text,$2)",[row.user_id,JSON.stringify({newEmail:row.new_email,sessionsRevoked:true})]);
+  await c.query("COMMIT"); res.json({ok:true,message:"Publisher password set and email updated. All previous newsroom sessions have been signed out."});
+ }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
+}));
+app.post("/api/auth/publisher-recovery",(_req,res)=>res.status(410).json({error:"Recovery-key flow retired. Use the one-time email setup link."}));
 
 const requireAuth = asyncRoute(async (req, res, next) => {
   const bearer = req.get("authorization") || "";
@@ -565,5 +555,6 @@ app.use((err, req, res, _next) => {
 });
 cron.schedule("* * * * *", async () => { try { await pool.query("UPDATE articles SET status='published',published_at=scheduled_at,updated_at=now() WHERE status='scheduled' AND scheduled_at<=now()"); } catch(e) { console.error("Scheduled publication failed:",e.message); } });
 pool.query("ALTER TABLE newsroom_users ADD COLUMN IF NOT EXISTS registration_status TEXT NOT NULL DEFAULT 'approved'")
-  .then(() => app.listen(PORT, () => console.log(`MCN newsroom API listening on ${PORT}`)))
+  .then(() => pool.query("CREATE TABLE IF NOT EXISTS publisher_setup_tokens (id BIGSERIAL PRIMARY KEY, user_id UUID NOT NULL REFERENCES newsroom_users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, new_email TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())"))
+  .then(() => app.listen(PORT, () => console.log("MCN newsroom API listening on " + PORT)))
   .catch(error => { console.error("MCN database migration failed:", error.message); process.exit(1); });
