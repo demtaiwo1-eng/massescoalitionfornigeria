@@ -145,24 +145,34 @@ const issueLimiter = rateLimit({windowMs:3600000,limit:3,standardHeaders:"draft-
 app.post("/api/internal/publisher-setup/issue",issueLimiter,asyncRoute(async(req,res)=>{
  const secret=process.env.MCN_PUBLISHER_SETUP_ISSUE_TOKEN;
  const target=String(process.env.MCN_PUBLISHER_TARGET_EMAIL||"").trim().toLowerCase();
+ const senderEmail=String(process.env.BREVO_SENDER_EMAIL||"").trim();
+ const senderName=String(process.env.BREVO_SENDER_NAME||"Masses Coalition Newsroom").trim();
+ const apiKey=String(process.env.BREVO_API_KEY||"");
  const current=String(req.body?.currentEmail||"").trim().toLowerCase();
- const replacement=String(req.body?.replacementEmail||"").trim().toLowerCase();
+ const replacementEmail=String(req.body?.replacementEmail||"").trim().toLowerCase();
  if(!secret||secret.length<40||!safeEqual(req.get("x-mcn-setup-issue-token"),secret)) return res.status(404).json({error:"Setup issuance unavailable."});
- if(!target||replacement!==target||!current.includes("@")) return res.status(400).json({error:"Publisher transfer is not configured."});
+ if(!target||replacementEmail!==target||!current.includes("@")) return res.status(400).json({error:"Publisher transfer is not configured."});
+ if(!apiKey||!senderEmail||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(senderEmail)) return res.status(503).json({error:"Email delivery is not configured. Set BREVO_API_KEY and a verified BREVO_SENDER_EMAIL in the service environment."});
  const c=await pool.connect();
  try{
   await c.query("BEGIN"); await c.query("SELECT pg_advisory_xact_lock(734921107)");
   const u=await c.query("SELECT id,email FROM newsroom_users WHERE email=$1 AND role='publisher' AND is_active=true FOR UPDATE",[current]);
   if(!u.rowCount){await c.query("ROLLBACK");return res.status(404).json({error:"Existing Publisher account not found."});}
-  const clash=await c.query("SELECT 1 FROM newsroom_users WHERE email=$1 AND id<>$2 LIMIT 1",[replacement,u.rows[0].id]);
+  const clash=await c.query("SELECT 1 FROM newsroom_users WHERE email=$1 AND id<>$2 LIMIT 1",[replacementEmail,u.rows[0].id]);
   if(clash.rowCount){await c.query("ROLLBACK");return res.status(409).json({error:"Replacement email is already assigned."});}
   const raw=randomBytes(32).toString("base64url");
   await c.query("UPDATE publisher_setup_tokens SET used_at=COALESCE(used_at,now()) WHERE user_id=$1 AND used_at IS NULL",[u.rows[0].id]);
-  await c.query("INSERT INTO publisher_setup_tokens(user_id,token_hash,new_email,expires_at) VALUES($1,$2,$3,now()+interval '30 minutes')",[u.rows[0].id,tokenHash(raw),replacement]);
-  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'publisher_setup_link_issued','user',$1::text,$2)",[u.rows[0].id,JSON.stringify({replacementEmail:replacement,expiresInMinutes:30})]);
+  await c.query("INSERT INTO publisher_setup_tokens(user_id,token_hash,new_email,expires_at) VALUES($1,$2,$3,now()+interval '30 minutes')",[u.rows[0].id,tokenHash(raw),replacementEmail]);
+  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'publisher_setup_link_issued','user',$1::text,$2)",[u.rows[0].id,JSON.stringify({replacementEmail,expiresInMinutes:30,emailDelivery:"pending"})]);
+  const base=String(process.env.MCN_FRONTEND_URL||"https://www.massescoalitionfornigeria.com").replace(/\\/$/,"");
+  const setupUrl=base+"/newsroom/sign-in/?setupToken="+encodeURIComponent(raw);
+  const textBody="A secure one-time link has been requested to update the Masses Coalition newsroom Publisher account to "+replacementEmail+". This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.\\n\\nComplete setup: "+setupUrl;
+  const htmlBody="<p>A secure one-time link has been requested to update the Masses Coalition newsroom Publisher account to <strong>"+replacementEmail+"</strong>.</p><p>This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p><p><a href=\\""+setupUrl+"\\">Set your Publisher password</a></p>";
+  const mail=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"accept":"application/json","api-key":apiKey,"content-type":"application/json"},body:JSON.stringify({sender:{name:senderName,email:senderEmail},to:[{email:replacementEmail}],subject:"Your Masses Coalition newsroom account setup link",textContent:textBody,htmlContent:htmlBody})});
+  if(!mail.ok){const detail=(await mail.text()).slice(0,500);throw new Error("Brevo email delivery failed ("+mail.status+"): "+detail);}
+  await c.query("UPDATE audit_log SET details=$2 WHERE actor_id=$1 AND action='publisher_setup_link_issued' AND created_at=(SELECT max(created_at) FROM audit_log WHERE actor_id=$1 AND action='publisher_setup_link_issued')",[u.rows[0].id,JSON.stringify({replacementEmail,expiresInMinutes:30,emailDelivery:"sent"})]);
   await c.query("COMMIT");
-  const base=String(process.env.MCN_FRONTEND_URL||"https://www.massescoalitionfornigeria.com").replace(/\/$/,"");
-  res.json({ok:true,setupUrl:base+"/newsroom/sign-in/?setupToken="+encodeURIComponent(raw),expiresInMinutes:30});
+  res.json({ok:true,delivery:"sent",recipient:replacementEmail,expiresInMinutes:30});
  }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
 }));
 app.post("/api/auth/publisher-setup/complete",asyncRoute(async(req,res)=>{
