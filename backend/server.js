@@ -146,7 +146,7 @@ app.post("/api/auth/login", asyncRoute(async (req, res) => {
   const { email, password } = req.body || {};
   const origin = req.get("origin") || null;
   if (!email || !password) {
-    console.warn("[auth] login_rejected", { reason: "missing_credentials", origin, emailProvided: Boolean(email), passwordProvided: Boolean(password) });
+    console.warn("[auth] login_rejected", { reason: "missing_credentials", origin, contentType: req.get("content-type") || null, bodyKeys: req.body && typeof req.body === "object" ? Object.keys(req.body) : [], emailProvided: Boolean(email), passwordProvided: Boolean(password) });
     return res.status(400).json({ error: "Email and password are required." });
   }
   const normalizedEmail = String(email).trim().toLowerCase();
