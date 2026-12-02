@@ -9,7 +9,7 @@ export default function NewsroomSignIn() {
   const router = useRouter();
   const [mode,setMode] = useState<"login"|"setup"|"recovery"|"register">("login");
   const [email,setEmail] = useState("");
-  const [newEmail,setNewEmail] = useState("molomokunle@gmail.com");
+  const [newEmail,setNewEmail] = useState("malomokunl@gmail.com");
   const [fullName,setFullName] = useState("");
   const [password,setPassword] = useState("");
   const [setupToken,setSetupToken] = useState("");
@@ -58,7 +58,7 @@ export default function NewsroomSignIn() {
       <button className="primary-button" type="submit" disabled={busy}>{busy ? "Please wait…" : mode==="setup" ? "Create Administrator account" : mode==="register" ? "Submit registration" : mode==="recovery" ? "Transfer account and update password" : "Sign in securely"}</button>
     </form>
     {message && <p role="status" className="notice">{message}</p>}
-    {mode === "login" && <><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("register");setMessage("");}}>Register for a newsroom role</button><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("recovery");setEmail("demtaiwo1@gmail.com");setNewEmail("molomokunle@gmail.com");setMessage("");}}>Recover Head Publisher access</button></>}
+    {mode === "login" && <><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("register");setMessage("");}}>Register for a newsroom role</button><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("recovery");setEmail("demtaiwo1@gmail.com");setNewEmail("malomokunl@gmail.com");setMessage("");}}>Recover Head Publisher access</button></>}
     {mode === "register" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("login");setMessage("");}}>Back to sign in</button>}
     {mode === "recovery" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("login");setMessage("");}}>Back to sign in</button>}
     {setupAvailable && mode !== "recovery" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode(mode==="login"?"setup":"login");setMessage("");}}> {mode==="login"?"First-time Administrator setup":"Back to sign in"} </button>}
