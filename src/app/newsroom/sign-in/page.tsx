@@ -62,7 +62,7 @@ export default function NewsroomSignIn() {
     <div className="eyebrow">PRIVATE EDITORIAL WORKSPACE</div>
     <h1>Newsroom sign in</h1>
     <p>{setupMode ? "Use the one-time recovery key issued by the authorized site operator to set your permanent password." : "Sign in with your newsroom email address and password."}</p>
-    {setupMode ? <form onSubmit={recoverPublisherPassword} className="signin-form">
+    {setupMode ? <form id="publisher-recovery-form" onSubmit={recoverPublisherPassword} className="signin-form">
       <label>Email address<input required type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></label>
       <label>One-time recovery key<input required type="password" autoComplete="off" value={recoveryKey} onChange={e => setRecoveryKey(e.target.value)} /></label>
       <label>New password (at least 14 characters)<input required type="password" autoComplete="new-password" minLength={14} value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
@@ -73,7 +73,7 @@ export default function NewsroomSignIn() {
       <label>Email address<input required type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></label>
       <label>Password<input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
       <button className="primary-button" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-      <button className="text-link" type="button" onClick={() => { setSetupMode(true); setMessage(""); }}>Head Publisher password recovery</button>
+      <button className="text-link" type="button" aria-controls="publisher-recovery-form" onClick={() => { setSetupMode(true); setMessage(""); }}>Recover Head Publisher password</button>
     </form>}
     {message && <p role="alert" className="notice">{message}</p>}
     <p className="notice">Staff access remains subject to newsroom approval. Public readers do not need an account.</p>
