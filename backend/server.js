@@ -174,8 +174,11 @@ app.post("/api/auth/publisher-otp/request",publisherOtpRequestLimiter,asyncRoute
 app.post("/api/auth/publisher-otp/verify",publisherOtpVerifyLimiter,asyncRoute(async(req,res)=>{
  const email=String(req.body?.email||"").trim().toLowerCase();
  const otp=String(req.body?.otp||"").trim();
+ const password=req.body?.password;
  const target=String(process.env.MCN_PUBLISHER_TARGET_EMAIL||"").trim().toLowerCase();
- if(email!==target||!/^\d{6}$/.test(otp)) return res.status(400).json({error:"Enter the six-digit code sent for the Head Publisher account."});
+ if(email!==target||!/^\d{6}$/.test(otp)) return res.status(400).json({error:"Enter the six-digit activation code for the Head Publisher account."});
+ if(typeof password!=="string"||password.length<14||password.length>200) return res.status(400).json({error:"Choose a permanent password of 14 to 200 characters."});
+ const passwordHash=await bcrypt.hash(password,12);
  const c=await pool.connect();
  try{
   await c.query("BEGIN");
@@ -191,7 +194,7 @@ app.post("/api/auth/publisher-otp/verify",publisherOtpVerifyLimiter,asyncRoute(a
   if(!user.rowCount){await c.query("ROLLBACK");return res.status(403).json({error:"The Head Publisher account is not active."});}
   const clash=await c.query("SELECT 1 FROM newsroom_users WHERE email=$1 AND id<>$2 LIMIT 1",[target,row.user_id]);
   if(clash.rowCount){await c.query("ROLLBACK");return res.status(409).json({error:"The configured Head Publisher email is already in use."});}
-  await c.query("UPDATE newsroom_users SET email=$2,updated_at=now(),last_login_at=now() WHERE id=$1",[row.user_id,target]);
+  await c.query("UPDATE newsroom_users SET email=$2,password_hash=$3,updated_at=now(),last_login_at=now() WHERE id=$1",[row.user_id,target,passwordHash]);
   await c.query("UPDATE publisher_login_otps SET used_at=now() WHERE user_id=$1 AND used_at IS NULL",[row.user_id]);
   await c.query("UPDATE publisher_setup_tokens SET used_at=COALESCE(used_at,now()) WHERE user_id=$1 AND used_at IS NULL",[row.user_id]);
   await c.query("UPDATE newsroom_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",[row.user_id]);
