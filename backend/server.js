@@ -201,7 +201,7 @@ app.post("/api/auth/publisher-otp/verify",publisherOtpVerifyLimiter,asyncRoute(a
   const rawToken=randomBytes(32).toString("base64url");
   const expires=new Date(Date.now()+SESSION_DAYS*86400000);
   await c.query("INSERT INTO newsroom_sessions(user_id,token_hash,expires_at,ip_address,user_agent) VALUES($1,$2,$3,$4,$5)",[row.user_id,tokenHash(rawToken),expires,req.ip,req.get("user-agent")||null]);
-  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,details) VALUES($1,'publisher_otp_login','session',$2)",[row.user_id,JSON.stringify({email:target,sessionsReplaced:true})]);
+  await c.query("INSERT INTO audit_log(actor_id,action,entity_type,details) VALUES($1,'publisher_account_activated','session',$2)",[row.user_id,JSON.stringify({email:target,sessionsReplaced:true})]);
   await c.query("COMMIT");
   res.cookie("mcn_session",rawToken,cookieOptions).json({ok:true,user:publicUser({...user.rows[0],email:target}),token:rawToken});
  }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
