@@ -145,13 +145,14 @@ const publisherRecoveryLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5,
 app.post("/api/auth/publisher-recovery", publisherRecoveryLimiter, asyncRoute(async (req, res) => {
   const expectedToken = process.env.MCN_PUBLISHER_RECOVERY_TOKEN;
   const email = String(req.body?.email || "").trim().toLowerCase();
+  const newEmail = String(req.body?.newEmail || email).trim().toLowerCase();
   const recoveryKey = String(req.body?.recoveryKey || "");
   const newPassword = req.body?.newPassword;
   if (!expectedToken || expectedToken.length < 40 || !safeEqual(recoveryKey, expectedToken)) {
     return res.status(403).json({ error: "Publisher recovery could not be verified." });
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof newPassword !== "string" || newPassword.length < 14 || newPassword.length > 200) {
-    return res.status(400).json({ error: "Enter the Publisher email and a new password of at least 14 characters." });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) || typeof newPassword !== "string" || newPassword.length < 14 || newPassword.length > 200) {
+    return res.status(400).json({ error: "Enter the current Publisher email, a valid replacement email and a new password of at least 14 characters." });
   }
   const client = await pool.connect();
   try {
@@ -170,16 +171,23 @@ app.post("/api/auth/publisher-recovery", publisherRecoveryLimiter, asyncRoute(as
       await client.query("ROLLBACK");
       return res.status(404).json({ error: "Publisher recovery could not be completed for this account." });
     }
+    if (newEmail !== email) {
+      const collision = await client.query("SELECT 1 FROM newsroom_users WHERE email=$1 AND id<>$2 LIMIT 1", [newEmail, account.rows[0].id]);
+      if (collision.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "The replacement email is already assigned to another newsroom account." });
+      }
+    }
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    await client.query("UPDATE newsroom_users SET password_hash=$2,updated_at=now() WHERE id=$1", [account.rows[0].id, passwordHash]);
+    await client.query("UPDATE newsroom_users SET email=$2,password_hash=$3,updated_at=now() WHERE id=$1", [account.rows[0].id, newEmail, passwordHash]);
     await client.query("UPDATE newsroom_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL", [account.rows[0].id]);
     await client.query("INSERT INTO system_settings(key,value) VALUES('publisher_recovery_used',now()::text) ON CONFLICT (key) DO NOTHING");
     await client.query(
       "INSERT INTO audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'publisher_password_recovered','user',$1::text,$2)",
-      [account.rows[0].id, JSON.stringify({ email, sessionsRevoked: true })]
+      [account.rows[0].id, JSON.stringify({ previousEmail: email, newEmail, sessionsRevoked: true })]
     );
     await client.query("COMMIT");
-    res.json({ ok: true, message: "Publisher password updated. All existing newsroom sessions were signed out. Sign in with your new password." });
+    res.json({ ok: true, message: "Publisher email and password updated. All existing newsroom sessions were signed out. Sign in with the replacement email and new password." });
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
