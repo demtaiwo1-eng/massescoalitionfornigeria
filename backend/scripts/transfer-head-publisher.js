@@ -17,7 +17,7 @@ async function transfer() {
   const projectRef = "wprgaglcaxwqtzqbqvwb";
 
   if (!databaseUrl) throw new Error("Missing Supabase database connection variable.");
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(targetEmail)) throw new Error("Target email is invalid.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) throw new Error("Target email is invalid.");
   if (targetPassword.length < 14 || targetPassword.length > 200) throw new Error("Target password length is invalid.");
 
   let parsed;
@@ -48,7 +48,7 @@ async function transfer() {
       await client.query("SELECT pg_advisory_xact_lock(734921109)");
 
       const target = await client.query(
-        "SELECT id,role,is_active,registration_status FROM public.newsroom_users WHERE lower(email)=lower($1::text) FOR UPDATE",
+        "SELECT id,role,is_active,registration_status FROM public.newsroom_users WHERE lower(email::text)=lower($1::text) FOR UPDATE",
         [targetEmail]
       );
 
@@ -75,16 +75,16 @@ async function transfer() {
       const passwordHash = await bcrypt.hash(targetPassword, 12);
 
       await client.query(
-        "UPDATE public.newsroom_users SET email=$2,full_name='Head Publisher',password_hash=$3,role='publisher',is_active=true,registration_status='approved',updated_at=now() WHERE id=$1::uuid",
-        [publisher.id, targetEmail, passwordHash]
+        "UPDATE public.newsroom_users SET email=$2::text,full_name=$3::text,password_hash=$4::text,role=$5::text,is_active=$6::boolean,registration_status=$7::text,updated_at=now() WHERE id=$1::uuid",
+        [String(publisher.id), String(targetEmail), 'Head Publisher', String(passwordHash), 'publisher', true, 'approved']
       );
       await client.query(
         "UPDATE public.newsroom_sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE user_id=$1::uuid AND revoked_at IS NULL",
-        [publisher.id]
+        [String(publisher.id)]
       );
       await client.query(
-        "INSERT INTO public.audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1::uuid,'publisher_identity_transferred','user',$2::uuid,$3::jsonb)",
-        [publisher.id, String(publisher.id), JSON.stringify({ targetEmail, previousEmailChanged: true, sessionsRevoked: true })]
+        "INSERT INTO public.audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1::uuid,$2::text,$3::text,$4::uuid,$5::jsonb)",
+        [String(publisher.id), 'publisher_identity_transferred', 'user', String(publisher.id), JSON.stringify({ targetEmail, previousEmailChanged: true, sessionsRevoked: true })]
       );
 
       await client.query("COMMIT");
@@ -102,6 +102,6 @@ async function transfer() {
 }
 
 transfer().catch(error => {
-  console.error("MCN publisher transfer skipped; API startup will continue:", error.message);
+  console.error("MCN publisher transfer skipped; API startup will continue:", error.message, error.code ? `(${error.code})` : "");
   process.exitCode = 0;
 });
