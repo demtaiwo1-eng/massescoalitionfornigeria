@@ -48,7 +48,7 @@ async function transfer() {
       await client.query("SELECT pg_advisory_xact_lock(734921109)");
 
       const target = await client.query(
-        "SELECT id,role,is_active,registration_status FROM public.newsroom_users WHERE lower(email)=lower($1) FOR UPDATE",
+        "SELECT id,role,is_active,registration_status FROM public.newsroom_users WHERE lower(email)=lower($1::text) FOR UPDATE",
         [targetEmail]
       );
 
@@ -75,15 +75,15 @@ async function transfer() {
       const passwordHash = await bcrypt.hash(targetPassword, 12);
 
       await client.query(
-        "UPDATE public.newsroom_users SET email=$2,full_name='Head Publisher',password_hash=$3,role='publisher',is_active=true,registration_status='approved',updated_at=now() WHERE id=$1",
+        "UPDATE public.newsroom_users SET email=$2,full_name='Head Publisher',password_hash=$3,role='publisher',is_active=true,registration_status='approved',updated_at=now() WHERE id=$1::uuid",
         [publisher.id, targetEmail, passwordHash]
       );
       await client.query(
-        "UPDATE public.newsroom_sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE user_id=$1 AND revoked_at IS NULL",
+        "UPDATE public.newsroom_sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE user_id=$1::uuid AND revoked_at IS NULL",
         [publisher.id]
       );
       await client.query(
-        "INSERT INTO public.audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1,'publisher_identity_transferred','user',$2,$3::jsonb)",
+        "INSERT INTO public.audit_log(actor_id,action,entity_type,entity_id,details) VALUES($1::uuid,'publisher_identity_transferred','user',$2::uuid,$3::jsonb)",
         [publisher.id, String(publisher.id), JSON.stringify({ targetEmail, previousEmailChanged: true, sessionsRevoked: true })]
       );
 
