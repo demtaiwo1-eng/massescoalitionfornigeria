@@ -144,12 +144,29 @@ app.post("/api/auth/register", registrationLimiter, asyncRoute(async (req,res) =
 }));
 app.post("/api/auth/login", asyncRoute(async (req, res) => {
   const { email, password } = req.body || {};
-  if (!email || !password) return res.status(400).json({ error: "Email and password are required." });
-  const result = await pool.query("SELECT * FROM newsroom_users WHERE email=$1 AND is_active=true AND registration_status='approved'", [String(email).trim().toLowerCase()]);
+  const origin = req.get("origin") || null;
+  if (!email || !password) {
+    console.warn("[auth] login_rejected", { reason: "missing_credentials", origin, emailProvided: Boolean(email), passwordProvided: Boolean(password) });
+    return res.status(400).json({ error: "Email and password are required." });
+  }
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const result = await pool.query("SELECT * FROM newsroom_users WHERE lower(email)=$1 LIMIT 1", [normalizedEmail]);
   const user = result.rows[0];
-  if (!user || !(await bcrypt.compare(String(password), user.password_hash))) {
+  const accountActive = Boolean(user?.is_active);
+  const accountApproved = user?.registration_status === "approved";
+  const passwordMatched = Boolean(user && accountActive && accountApproved && await bcrypt.compare(String(password), user.password_hash));
+  if (!user || !accountActive || !accountApproved || !passwordMatched) {
+    console.warn("[auth] login_rejected", {
+      reason: !user ? "account_not_found" : !accountActive ? "account_inactive" : !accountApproved ? "approval_required" : "password_mismatch",
+      origin,
+      accountFound: Boolean(user),
+      accountActive,
+      accountApproved,
+      passwordMatched
+    });
     return res.status(401).json({ error: "Invalid email or password." });
   }
+  console.info("[auth] login_accepted", { origin, role: user.role });
   const rawToken = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_DAYS * 86400000);
   await pool.query(
