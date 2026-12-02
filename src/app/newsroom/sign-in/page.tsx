@@ -31,7 +31,7 @@ export default function NewsroomSignIn() {
         await newsroomRequest("/api/auth/publisher-otp/request",{method:"POST",body:JSON.stringify({email})});
         setMode("verify"); setOtp(""); setMessage("A six-digit one-time code has been sent to the Head Publisher recovery inbox. It expires in 10 minutes.");
       } else {
-        await newsroomRequest("/api/auth/publisher-otp/verify",{method:"POST",body:JSON.stringify({email,otp})});
+        await newsroomRequest("/api/auth/publisher-otp/verify",{method:"POST",body:JSON.stringify({email,otp,password})});
         router.push("/newsroom/");
       }
     } catch(error) { setMessage(error instanceof Error ? error.message : "Unable to continue. Please try again."); }
@@ -42,14 +42,14 @@ export default function NewsroomSignIn() {
     <Link href="/" className="brand"><span className="brand-mark">MCN</span><span><strong>MASSES COALITION</strong><small>OF NIGERIA</small></span></Link>
     <div className="eyebrow">PRIVATE EDITORIAL WORKSPACE</div>
     <h1>{mode==="verify" ? "Enter your one-time code" : mode==="register" ? "Create newsroom account" : mode==="staff" ? "Staff sign in" : "Head Publisher access"}</h1>
-    <p>{mode==="verify" ? "Enter the six-digit code delivered to the configured recovery inbox. The code expires after 10 minutes and can only be used once." : mode==="register" ? "Staff registrations remain pending until approved by the Head Publisher." : mode==="staff" ? "Approved newsroom staff can continue using their existing credentials." : "Enter the Head Publisher email and request a one-time sign-in code. No permanent password is required."}</p>
+    <p>{mode==="verify" ? "Enter the six-digit activation code supplied by the system administrator, then choose your permanent password. The code expires after 10 minutes and can only be used once." : mode==="register" ? "Staff registrations remain pending until approved by the Head Publisher." : mode==="staff" ? "Approved newsroom staff can continue using their existing credentials." : "Enter the Head Publisher email and request a one-time sign-in code. No permanent password is required."}</p>
     <form onSubmit={submit} className="signin-form">
       {mode==="register" && <label>Full name<input required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} /></label>}
       <label>Email address<input required type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} readOnly={mode==="verify" || mode==="otp"} /></label>
-      {mode==="verify" && <label>One-time password<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="6-digit code" /></label>}
+      {mode==="verify" && <><label>One-time activation code<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="6-digit code" /></label><label>Create permanent password<input required type="password" minLength={14} maxLength={200} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} /><small>Use at least 14 characters. This password will be securely hashed and stored.</small></label></>}
       {(mode==="register" || mode==="staff") && <label>Password<input required type="password" minLength={14} autoComplete={mode==="staff"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)} /><small>Use at least 14 characters.</small></label>}
       {mode==="register" && <label>Requested role<select value={role} onChange={e=>setRole(e.target.value)}><option value="reporter">Reporter</option><option value="contributor">Contributor</option><option value="news_editor">News Editor</option><option value="managing_editor">Managing Editor</option></select></label>}
-      <button className="primary-button" type="submit" disabled={busy || (mode==="verify" && otp.length!==6)}>{busy?"Please wait…":mode==="verify"?"Verify code and enter newsroom":mode==="register"?"Submit registration":mode==="staff"?"Sign in":"Send one-time code"}</button>
+      <button className="primary-button" type="submit" disabled={busy || (mode==="verify" && (otp.length!==6 || password.length<14))}>{busy?"Please wait…":mode==="verify"?"Activate account and set password":mode==="register"?"Submit registration":mode==="staff"?"Sign in":"Send one-time code"}</button>
     </form>
     {message && <p role="status" className="notice">{message}</p>}
     {mode==="verify" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("otp");setOtp("");setMessage("");}}>Request a new code</button>}
