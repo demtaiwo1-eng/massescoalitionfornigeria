@@ -1,41 +1,37 @@
 "use client";
 
 import Link from "@/components/site-link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { newsroomRequest } from "@/lib/newsroom-api";
 
+const PUBLISHER_EMAIL = "molomokunle@gmail.com";
+
 export default function NewsroomSignIn() {
   const router = useRouter();
-  const [mode,setMode] = useState<"login"|"setup"|"register">("login");
-  const [email,setEmail] = useState("");
+  const [mode,setMode] = useState<"otp"|"verify"|"register"|"staff">("otp");
+  const [email,setEmail] = useState(PUBLISHER_EMAIL);
+  const [otp,setOtp] = useState("");
   const [fullName,setFullName] = useState("");
   const [password,setPassword] = useState("");
-  const [setupToken,setSetupToken] = useState("");
   const [role,setRole] = useState("reporter");
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
-  const [setupAvailable,setSetupAvailable] = useState(false);
-
-  useEffect(()=>{
-    void newsroomRequest<{available:boolean}>("/api/setup/status").then(r=>setSetupAvailable(r.available)).catch(()=>setSetupAvailable(false));
-    const token = new URLSearchParams(window.location.search).get("setupToken");
-    if (token) { setSetupToken(token); setMode("setup"); }
-  },[]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
     try {
       if (mode === "register") {
         await newsroomRequest("/api/auth/register",{method:"POST",body:JSON.stringify({email,fullName,password,role})});
-        setMode("login"); setPassword(""); setMessage("Registration received. The Administrator must approve your account before you can sign in.");
-      } else if (mode === "setup") {
-        await newsroomRequest("/api/auth/publisher-setup/complete",{method:"POST",body:JSON.stringify({token:setupToken,newPassword:password})});
-        window.history.replaceState({}, "", window.location.pathname);
-        setMode("login"); setPassword(""); setSetupToken(""); setEmail("Molomokunle@gmail.com");
-        setMessage("Your Head Publisher email and password have been updated. All previous newsroom sessions have been signed out. Sign in with your new password.");
-      } else {
+        setMode("otp"); setPassword(""); setMessage("Registration received. The Head Publisher must approve your account before access is granted.");
+      } else if (mode === "staff") {
         await newsroomRequest("/api/auth/login",{method:"POST",body:JSON.stringify({email,password})});
+        router.push("/newsroom/");
+      } else if (mode === "otp") {
+        await newsroomRequest("/api/auth/publisher-otp/request",{method:"POST",body:JSON.stringify({email})});
+        setMode("verify"); setOtp(""); setMessage("A six-digit one-time code has been sent to the Head Publisher recovery inbox. It expires in 10 minutes.");
+      } else {
+        await newsroomRequest("/api/auth/publisher-otp/verify",{method:"POST",body:JSON.stringify({email,otp})});
         router.push("/newsroom/");
       }
     } catch(error) { setMessage(error instanceof Error ? error.message : "Unable to continue. Please try again."); }
@@ -45,22 +41,21 @@ export default function NewsroomSignIn() {
   return <main className="signin-page"><div className="signin-card">
     <Link href="/" className="brand"><span className="brand-mark">MCN</span><span><strong>MASSES COALITION</strong><small>OF NIGERIA</small></span></Link>
     <div className="eyebrow">PRIVATE EDITORIAL WORKSPACE</div>
-    <h1>{mode === "setup" ? "Set your Head Publisher password" : mode === "register" ? "Create newsroom account" : "Newsroom access"}</h1>
-    <p>{mode === "setup" ? "Choose a new private password. This one-time link expires after 30 minutes and can only be used once." : mode === "register" ? "Choose the newsroom role you are applying for. Your account stays pending until the Administrator approves it." : "Sign in with your approved newsroom credentials. New registrations require Administrator approval."}</p>
+    <h1>{mode==="verify" ? "Enter your one-time code" : mode==="register" ? "Create newsroom account" : mode==="staff" ? "Staff sign in" : "Head Publisher access"}</h1>
+    <p>{mode==="verify" ? "Enter the six-digit code delivered to the configured recovery inbox. The code expires after 10 minutes and can only be used once." : mode==="register" ? "Staff registrations remain pending until approved by the Head Publisher." : mode==="staff" ? "Approved newsroom staff can continue using their existing credentials." : "Enter the Head Publisher email and request a one-time sign-in code. No permanent password is required."}</p>
     <form onSubmit={submit} className="signin-form">
-      {mode === "register" && <label>Full name<input required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} /></label>}
-      {mode !== "setup" && <label>Email address<input required type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} /></label>}
-      {mode === "setup" && <label>New password<input required type="password" minLength={14} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} /><small>Use at least 14 characters. Do not reuse a password you have shared before.</small></label>}
-      {mode === "login" && <label>Password<input required type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} /></label>}
-      {mode === "register" && <><label>Password<input required type="password" minLength={14} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} /><small>Use at least 14 characters.</small></label><label>Requested role<select value={role} onChange={e=>setRole(e.target.value)}><option value="reporter">Reporter</option><option value="contributor">Contributor</option><option value="news_editor">News Editor</option><option value="managing_editor">Managing Editor</option></select></label></>}
-      {mode === "setup" && !setupToken && <p role="alert" className="notice">The setup token is missing. Open the complete link from your email or request a new one.</p>}
-      <button className="primary-button" type="submit" disabled={busy || (mode === "setup" && !setupToken)}>{busy ? "Please wait…" : mode==="setup" ? "Save new password" : mode==="register" ? "Submit registration" : "Sign in securely"}</button>
+      {mode==="register" && <label>Full name<input required autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} /></label>}
+      <label>Email address<input required type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} readOnly={mode==="verify" || mode==="otp"} /></label>
+      {mode==="verify" && <label>One-time password<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\\D/g,"").slice(0,6))} placeholder="6-digit code" /></label>}
+      {(mode==="register" || mode==="staff") && <label>Password<input required type="password" minLength={14} autoComplete={mode==="staff"?"current-password":"new-password"} value={password} onChange={e=>setPassword(e.target.value)} /><small>Use at least 14 characters.</small></label>}
+      {mode==="register" && <label>Requested role<select value={role} onChange={e=>setRole(e.target.value)}><option value="reporter">Reporter</option><option value="contributor">Contributor</option><option value="news_editor">News Editor</option><option value="managing_editor">Managing Editor</option></select></label>}
+      <button className="primary-button" type="submit" disabled={busy || (mode==="verify" && otp.length!==6)}>{busy?"Please wait…":mode==="verify"?"Verify code and enter newsroom":mode==="register"?"Submit registration":mode==="staff"?"Sign in":"Send one-time code"}</button>
     </form>
     {message && <p role="status" className="notice">{message}</p>}
-    {mode === "login" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("register");setMessage("");}}>Register for a newsroom role</button>}
-    {mode === "register" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("login");setMessage("");}}>Back to sign in</button>}
-    {setupAvailable && mode !== "setup" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode(mode==="login"?"setup":"login");setMessage("");}}> {mode==="login"?"First-time Administrator setup":"Back to sign in"} </button>}
-    <p className="notice">Public readers do not need a newsroom account to read published stories. Staff accounts are activated only after Administrator approval.</p>
+    {mode==="verify" && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("otp");setOtp("");setMessage("");}}>Request a new code</button>}
+    {mode==="otp" && <><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("register");setMessage("");}}>Register for a newsroom role</button><button type="button" className="signin-mode-toggle" onClick={()=>{setMode("staff");setMessage("");}}>Staff sign in</button></>}
+    {(mode==="register" || mode==="staff") && <button type="button" className="signin-mode-toggle" onClick={()=>{setMode("otp");setEmail(PUBLISHER_EMAIL);setPassword("");setMessage("");}}>Back to Head Publisher access</button>}
+    <p className="notice">The Head Publisher controls newsroom administration. Staff access remains subject to approval. Public readers do not need an account.</p>
     <Link className="text-link" href="/">Return to public website</Link>
   </div></main>;
 }
