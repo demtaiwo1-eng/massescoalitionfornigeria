@@ -11,7 +11,7 @@ const databaseUrl = process.env.DATABASE_URL;
 const targetEmail = String(process.env.MCN_PUBLISHER_TARGET_EMAIL || "").trim().toLowerCase();
 
 if (!databaseUrl) throw new Error("DATABASE_URL is required.");
-if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(targetEmail)) {
+if (!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(targetEmail)) {
   throw new Error("MCN_PUBLISHER_TARGET_EMAIL must be a valid email address.");
 }
 
@@ -70,8 +70,8 @@ async function main() {
     );
     await client.query("COMMIT");
 
-    process.stdout.write("Head Publisher activation code (valid 10 minutes, one use): " + code + "\\n");
-    process.stdout.write("Give this code directly to the Editor-in-Chief. Do not post it publicly.\\n");
+    process.stdout.write("Head Publisher activation code (valid 10 minutes, one use): " + code + "\n");
+    process.stdout.write("Give this code directly to the Editor-in-Chief. Do not post it publicly.\n");
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
